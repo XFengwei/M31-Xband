@@ -1,0 +1,8 @@
+# Imaging v3: extra flags on top of the pipeline flags (applied only to v3's own copy of the data, in Stage V1).
+# One line per decision: <eb> | flagdata parameters | reason | evidence | decided
+eb24 | mode='manual', antenna='ea23' | unflagged data still bad: noise x4.3-4.8 median, amplitude scatter 4.8 % (x5.6); pipeline had flagged 85 % | qa/V0_eb24.json V0.6; docs assets v3_V0_eb24_health.png, v3_V0_health_noise.png | user 2026-11-06
+eb11 | mode='manual', antenna='ea28' | unflagged data still bad: noise x2.4-2.5 median, amplitude scatter 1.8-1.9 % (x2.3); pipeline had flagged 57 % | qa/V0_eb11.json V0.6; v3_V0_eb11_health.png | user 2026-11-06
+eb23 | mode='manual', antenna='ea28', timerange='2025/08/25/14:15:01.5~2025/08/25/14:33:04.5' | single event in J0038 scan 39 (14:23:07-14:25:01): amplitude +4 % then -10..-30 %; window = that scan plus the target data interpolated from it; rest of ea28 healthy | v3_V0_eb23_ea28_evidence.png | user 2026-11-06
+eb18 | mode='manual', antenna='ea27', spw='16~31' | upper baseband unstable: amplitude scatter 1.8-2.4 % per integration vs 0.6-0.8 % for ea13; extra pipeline flags there | v3_V0_eb18_ea27_evidence.png | user 2026-11-06
+# kept (user 2026-11-06): eb22 ea17/ea19/ea27 (noise x1.31-1.39, marginal)
+# kept (user 2026-11-12, M0.2): obs 0 ea17 LL x1.72, ea18 RR x1.34, ea01 LL x1.30; obs 6 ea09 LL x1.35; obs 8 ea01 LL x1.31; obs 12 ea27 RR x1.46 (noise only; no gain or R-L outliers) -> no extra flags for the 10 EBs of part 2

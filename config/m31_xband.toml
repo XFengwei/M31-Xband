@@ -1,0 +1,175 @@
+# M31 X-band (25A-196) mosaic: every science decision of the route, each with its reason and origin.
+# The code reads this file (pipeline/cfg.py) and config/site.toml (machine settings), nothing else.
+# Paths are relative to the release folder. Labels: S20, S17 (key "A" in the code), S5, S4 inside the mosaic; S50 (key "B") outside.
+
+[input]
+mms = "input/m31_9s_data.mms"        # built once by build_input.py from the 25 pipeline-calibrated MSs
+manifest = "input/MANIFEST.json"     # rows, fields, spws, sha256 per sub-MS; checked at the start of a run
+time_average = "9s"                  # why: 3 s -> 9 s loses < 1 % amplitude at 3250 m, 3x less data (M1b, 2026-11-13)
+split_width = 4                      # channels averaged at the split (in code: m1.split)
+flag_obs = [13]                      # EB 13 flagged fully (v3 audit V0)
+flag_ant = [[1, "ea14"]]             # ea14 in EB 1 (v3 audit V0)
+extra_flags = "flags/v3_extra_flags.txt"   # v3 extra flags, applied before the time average
+
+[[flags.stripe]]                     # D2 flags, applied at stage `flags` (not in the shared input)
+pointing = 60
+observation = "1"
+antenna = "ea01"
+spw = "23~30"
+why = "S20 PA 94 stripe, M3 2026-11-15 (user OK)"
+
+[[flags.stripe]]
+pointing = 60
+observation = "1"
+antenna = "ea28"
+spw = "7~15"
+why = "S20 PA 94 stripe, M3 2026-11-15 (user OK)"
+
+[[flags.scans]]
+pointing = 30
+observation = "9,19,11"
+why = "B strips, M3.5 2026-11-15 (MP3x)"
+
+[[flags.scans]]
+pointing = 30
+observation = "22,18"
+why = "B strips, M3.5 2026-11-15 (MP3y)"
+
+[regions]
+k = 8                                # 8 self-cal regions by position (farthest-point seeds from pointing 60, 10 Lloyd iterations)
+ring_arcmin = 5.5                    # image set = core + pointings within 5.5' (immediate neighbours)
+why = "images of ~15-20 pointings per region, comparable to the M3 S20 area (M4 design 2026-11-15)"
+expected = ["a", "r3", "r4", "r5", "r6", "r7", "r8", "s20"]
+
+[selfcal]
+refant = "ea16,ea02,ea05"
+uvrange = "<3250m"                   # in code (every imaging and gaincal call); C-configuration baselines only
+minsnr = 3.0                         # in code (m3.solve)
+minblperant = 4                      # in code (m3.solve)
+why = "calls as part 1 (S20 test, 2026-11-10); spws combined since 2026-11-14 (per-spw solutions flagged 86 %)"
+# round = [solint, calmode, combine, gaintype]
+R1 = ["inf", "p", "spw", "T"]
+R2 = ["30s", "p", "spw", "T"]
+R5 = ["inf", "ap", "spw", "G"]
+R5e = ["inf", "ap", "spw,scan", "G"] # fall-back: one solution per EB, only if R5 fails its gate (S4 test 2026-11-27)
+
+[selfcal.R5_gate]                    # per pointing (S4 test 2026-11-27)
+min_snr_median = 6.0
+max_flagged_above_R1 = 0.10
+
+[sources.outside]
+B = [10.577984, 41.490812]           # S50, outside the mosaic: rank-1 subtraction, then the v2-style peel in pointings 30, 31, 32 (29, 36 static)
+
+# The chain sources: a FIXED LIST chosen from the images (user 2026-11-27: these four, no threshold rule).
+# chain = fitted response in the self-cal model, R5 on its pointings, M3.4 full-g replacement; peels as listed under [peels].
+[sources.chain.S20]
+key = "S20"
+position = [10.42208, 41.05917]
+region = "s20"
+pointings = [60, 68, 59, 56, 67]     # pointings with the source inside the imaged area
+r5_pointings = [60, 68, 59]
+model_radius_arcsec = 10.0
+from = "R0S"                         # the fitted response enters the self-cal model from R1 on (as M4)
+why = "21.8 mJy; part 1 and M3/M4"
+
+[sources.chain.S17]
+key = "A"
+position = [10.715122, 41.442795]
+region = "a"
+pointings = [29, 33]
+r5_pointings = [29]
+model_radius_arcsec = 10.0
+from = "R0S"
+why = "17.2 mJy; part 1 and M3/M4"
+
+[sources.chain.S5]
+key = "S5"
+position = [10.184826, 40.812683]
+region = "r6"
+pointings = [22]
+r5_pointings = [22]
+model_radius_arcsec = 10.0
+from = "R2"                          # R1 / R2 of its region as M4; the chain starts at R5 (as tested)
+why = "3.84 mJy; S5 self-cal test 2026-11-27: R5 + M3.4 removes the stripe (line S/N 4.2, null p90 4.4), no peel"
+
+[sources.chain.S4]
+key = "S4"
+position = [10.450702, 41.312634]
+region = "r3"
+pointings = [35]
+r5_pointings = [35]
+model_radius_arcsec = 20.0           # a double (2.43 + 1.26 mJy, 10.8" apart): one source model
+from = "R2"
+why = "3.7 mJy double; with the source-model cut fixed (2026-11-30), R5 + M3.4 removes the stripe (line S/N 4.1, null p90 4.9): no peel (rerun of 2026-12-04)"
+# Flux note (rerun of 2026-12-04, accepted 2026-12-04): against the untreated image S4's main peak is 3.0 % lower and its sub-band alpha 0.13 steeper
+# (-0.73 -> -0.86); S4 is at PB 0.42 where its fitted response is 12-16 % off the PB model, so quote a few percent on its flux and ~0.15 on alpha.
+
+[mask]
+# mask additions (m4.maskadd): compact positive residual peaks, outside the mask
+peak_sigma_new = 5.5                 # in code (m3lib.persistent_peaks)
+peak_sigma_prev = 4.0                # in code
+pb_min = 0.2                         # in code
+exclude_arcsec_from_sources = 20     # in code; the sources in m3.POS
+disc_arcsec = 3.0                    # in code
+why = "replaces M3.5's 'also in v2' rule (M4 design 2026-11-15)"
+
+# Peels, in order. Each is kept only if mpeel's own check accepts it (line not stronger, rms not up > 5 %).
+# kind: P2 = gaincal ap 60 s per spw; P2g = P2 per spw group; P3 = blcal ap per EB; P2e = gaincal ap, solint inf, spws combined (not used now).
+[[peels]]
+step = 1
+kind = "P2"
+model = "M34m"
+targets = ["s20:60", "s20:59"]
+[[peels]]
+step = 1
+kind = "P2g"
+model = "M34m"
+targets = ["s20:68"]
+# No peel for S4 (pointing 35). With the source-model cut fixed in the whole chain (R5 model and replacement), R5 + M3.4 already removes the
+# stripe: line S/N 4.1 (null p90 4.9) in rerun #2, and the P2e peel was rejected by its own check (line 7.4 -> 8.3). The earlier "S4 needs a
+# peel" (tests of 2026-11-27 and 2026-11-30) came from R5 solutions made with the cut model. Kind P2e stays available in the code.
+[[peels]]
+step = 2
+kind = "P3"
+model = "MP2"
+targets = ["s20:60"]
+[[peels]]
+step = 2
+kind = "P3"
+model = "M34m"
+targets = ["a:29", "a:33"]
+
+[peels_outside]
+B_first = ["30:peel", "31:peel", "32:peel", "29:static", "36:static"]   # stage S0, v2-style
+B_repeel = "grpbl"                   # pointing 30 again after the peels (M3.5, 2026-11-15)
+
+[f1]
+passes = 2                           # pass 1: mask (compact sources + additions); pass 2: continued with auto-multithresh
+common_beam = "largest region beam, no taper"   # user OK 2026-11-15
+auto_multithresh = { sidelobethreshold = 2.0, noisethreshold = 4.25, lownoisethreshold = 1.5, minbeamfrac = 0.3, negativethreshold = 0.0, growiterations = 75 }   # in code (m4.final, m4.i0)
+
+[f2]
+# extended clean on F1's residual visibilities (E2 method, 2026-11-24/25)
+scales = "40,80"
+gain = 0.1
+ref_niter = 1200                     # iterations per 238175 mask pixels (in code: f2full.niter_for)
+drop_island_at = [10.198751, 40.931906]  # RA, Dec (deg) inside the island left out of the mask (user option B, 2026-11-25: +/- model pair there)
+why_drop = "E2 with this island made a local +/- extended-model pair; in the delivered F2 the island was chosen by pixel (4305, 2561)"
+
+[subbands]
+# Two cleans per sub-band, with the masks of the full band (user 2026-11-25; again 2026-11-30 after the one-clean trial diverged):
+# a compact clean in F1's final mask, then an extended clean in F2's extended mask, continued in the same image set.
+spw = { 1 = "0~7", 2 = "8~15", 3 = "16~23", 4 = "24~31" }
+uvrange = "0.83~86.5klambda"         # common uv annulus of all four
+scales = [0, 4, 13]                  # compact clean, nsigma 3 (as F1)
+why = "the delivered method (2026-11-26). One clean with scales 0/4/13/40/80 to nsigma 3 diverged in SB1 and SB2 (rerun 2026-11-30)."
+
+[subbands.extended]
+scales = [40, 80]
+gain = 0.1
+round_niter = 500                    # iterations per round (one tclean call)
+max_rounds = 8
+depth = "2 sigma"                    # in code (m4sb.ext): stop when, in the 20" smoothed residual inside the extended mask, the fraction of pixels above +2 sigma is no larger than the fraction below -2 sigma
+
+[delivery]
+prefix = "M31_Xband_v3_M4"

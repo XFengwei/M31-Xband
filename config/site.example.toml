@@ -1,0 +1,16 @@
+# Machine settings (not science). Copy to config/site.toml and edit. site.toml is not shared.
+casa = "/path/to/casa-6.7.6-14-py3.12.el9"        # CASA 6.7.6 (monolithic, with mpicasa)
+# MEMORY: know your machine before you start. If `work` is a RAM disk (/dev/shm/...), everything in it uses the machine's RAM, together with
+# the running jobs (up to ~100 CASA processes). The run needs about 350 GB in the work folder at its peak; with a RAM disk plan for >= 512 GB of
+# RAM in total. On a smaller machine put `work` on a fast disk instead (slower, but safe). `df -h <work>` and `free -g` show the state.
+work = "/dev/shm/m31_release"                     # work folder (RAM disk or fast disk)
+# logs = "logs"                                   # optional: log folder (absolute, ~, or relative to the release folder; default logs/). It gets
+                                                  # run.log, one sub-folder per stage, and CASA's own casa-<time>.log files (every job runs inside it)
+pipeline_ms_root = "/path/to/25A-196"             # only for build_input.py: the folder holding the 25 pipeline.* folders
+np_region = 12                                    # mpicasa processes per region image (8 regions in parallel; scaled by region size)
+np_source = 24                                    # mpicasa processes per single-region image
+np_final = 32                                     # mpicasa processes for the joint image, F2 and each sub-band group
+np_subband = 16
+min_free_gb = 150                                 # the run stops before a stage or a large copy if the work folder has less free space than this
+min_free_ram_gb = 64                              # ... or if the machine has less RAM available than this (MemAvailable)
+# reference_9s = "/path/to/an/earlier/m31_9s.mms"   # optional: build_input.py compares three pointings with it

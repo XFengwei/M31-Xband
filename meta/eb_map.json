@@ -1,0 +1,400 @@
+{
+ "eb00": {
+  "obs_id": 0,
+  "folder": "pipeline.61019.67285879608",
+  "ms": "25A-196.sb48874498.eb48936458.60826.71521592593.ms",
+  "asdm": "25A-196.sb48874498.eb48936458.60826.71521592593",
+  "config": "C",
+  "t0": 60826.71522337963,
+  "t1": 60826.74878414352,
+  "n_phasecal_scans": 5,
+  "fields": {}
+ },
+ "eb01": {
+  "obs_id": 1,
+  "folder": "pipeline.60977.40418981481",
+  "ms": "25A-196.sb48866428.eb48965515.60846.69945532407.ms",
+  "asdm": "25A-196.sb48866428.eb48965515.60846.69945532407",
+  "config": "C",
+  "t0": 60846.699464120364,
+  "t1": 60846.77767361112,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb02": {
+  "obs_id": 2,
+  "folder": "pipeline.60977.401064815",
+  "ms": "25A-196.sb48325277.eb48967393.60848.69215012732.ms",
+  "asdm": "25A-196.sb48325277.eb48967393.60848.69215012732",
+  "config": "C",
+  "t0": 60848.69215914352,
+  "t1": 60848.770354166656,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb03": {
+  "obs_id": 3,
+  "folder": "pipeline.60977.41127314838",
+  "ms": "25A-196.sb48869388.eb48967595.60850.64816851851.ms",
+  "asdm": "25A-196.sb48869388.eb48967595.60850.64816851851",
+  "config": "C",
+  "t0": 60850.64817650463,
+  "t1": 60850.72638773148,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb04": {
+  "obs_id": 4,
+  "folder": "pipeline.61019.661377314944",
+  "ms": "25A-196.sb48873356.eb48970966.60853.632534375.ms",
+  "asdm": "25A-196.sb48873356.eb48970966.60853.632534375",
+  "config": "C",
+  "t0": 60853.632541666666,
+  "t1": 60853.68862442129,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb05": {
+  "obs_id": 5,
+  "folder": "pipeline.61019.610578703694",
+  "ms": "25A-196.sb48873115.eb48971474.60856.63845758102.ms",
+  "asdm": "25A-196.sb48873115.eb48971474.60856.63845758102",
+  "config": "C",
+  "t0": 60856.63846527778,
+  "t1": 60856.69454976852,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb06": {
+  "obs_id": 6,
+  "folder": "pipeline.60977.400439814664",
+  "ms": "25A-196.sb48848682.eb49031717.60877.65253517361.ms",
+  "asdm": "25A-196.sb48848682.eb49031717.60877.65253517361",
+  "config": "C",
+  "t0": 60877.653883680556,
+  "t1": 60877.70998032406,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb07": {
+  "obs_id": 7,
+  "folder": "pipeline.61019.518807870336",
+  "ms": "25A-196.sb48871185.eb49034257.60880.56511099537.ms",
+  "asdm": "25A-196.sb48871185.eb49034257.60880.56511099537",
+  "config": "C",
+  "t0": 60880.565118634266,
+  "t1": 60880.621204861105,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb08": {
+  "obs_id": 8,
+  "folder": "pipeline.61019.49923611106",
+  "ms": "25A-196.sb48870462.eb49038128.60881.598142048606.ms",
+  "asdm": "25A-196.sb48870462.eb49038128.60881.598142048606",
+  "config": "C",
+  "t0": 60881.598149305566,
+  "t1": 60881.654223958336,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb09": {
+  "obs_id": 9,
+  "folder": "pipeline.60977.41116898134",
+  "ms": "25A-196.sb48868500.eb49044780.60885.53846684028.ms",
+  "asdm": "25A-196.sb48868500.eb49044780.60885.53846684028",
+  "config": "C",
+  "t0": 60885.53871354167,
+  "t1": 60885.61697164352,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb10": {
+  "obs_id": 10,
+  "folder": "pipeline.60977.4112615739",
+  "ms": "25A-196.sb48868796.eb49045015.60885.616999791666.ms",
+  "asdm": "25A-196.sb48868796.eb49045015.60885.616999791666",
+  "config": "C",
+  "t0": 60885.61700810185,
+  "t1": 60885.695241319445,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb11": {
+  "obs_id": 11,
+  "folder": "pipeline.60977.40444444446",
+  "ms": "25A-196.sb48867316.eb49059198.60887.53485040509.ms",
+  "asdm": "25A-196.sb48867316.eb49059198.60887.53485040509",
+  "config": "C",
+  "t0": 60887.53485821758,
+  "t1": 60887.61306886574,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb12": {
+  "obs_id": 12,
+  "folder": "pipeline.61019.58133101836",
+  "ms": "25A-196.sb48871908.eb49071089.60890.56050548611.ms",
+  "asdm": "25A-196.sb48871908.eb49071089.60890.56050548611",
+  "config": "C",
+  "t0": 60890.560513310185,
+  "t1": 60890.61655844908,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb13": {
+  "obs_id": 13,
+  "folder": "pipeline.60977.41115740733",
+  "ms": "25A-196.sb48867908.eb49071091.60890.616583888885.ms",
+  "asdm": "25A-196.sb48867908.eb49071091.60890.616583888885",
+  "config": "C",
+  "t0": 60890.61659143518,
+  "t1": 60890.69482812499,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb14": {
+  "obs_id": 14,
+  "folder": "pipeline.60977.40328703681",
+  "ms": "25A-196.sb48865540.eb49076307.60891.61355991898.ms",
+  "asdm": "25A-196.sb48865540.eb49076307.60891.61355991898",
+  "config": "C",
+  "t0": 60891.61356770833,
+  "t1": 60891.69179745369,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb15": {
+  "obs_id": 15,
+  "folder": "pipeline.61019.5906018517",
+  "ms": "25A-196.sb48872631.eb49081255.60892.62228380787.ms",
+  "asdm": "25A-196.sb48872631.eb49081255.60892.62228380787",
+  "config": "C",
+  "t0": 60892.62229108796,
+  "t1": 60892.6783443287,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb16": {
+  "obs_id": 16,
+  "folder": "pipeline.61019.45603009267",
+  "ms": "25A-196.sb48870221.eb49122631.60897.54128665509.ms",
+  "asdm": "25A-196.sb48870221.eb49122631.60897.54128665509",
+  "config": "C",
+  "t0": 60897.54129398148,
+  "t1": 60897.59736458333,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb17": {
+  "obs_id": 17,
+  "folder": "pipeline.60977.41109953681",
+  "ms": "25A-196.sb48869684.eb49170251.60900.5020694213.ms",
+  "asdm": "25A-196.sb48869684.eb49170251.60900.5020694213",
+  "config": "C",
+  "t0": 60900.50207754629,
+  "t1": 60900.546027777775,
+  "n_phasecal_scans": 6,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb18": {
+  "obs_id": 18,
+  "folder": "pipeline.60977.40508101834",
+  "ms": "25A-196.sb48867612.eb49177060.60901.49452400463.ms",
+  "asdm": "25A-196.sb48867612.eb49177060.60901.49452400463",
+  "config": "C",
+  "t0": 60901.49502662036,
+  "t1": 60901.57328472223,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb19": {
+  "obs_id": 19,
+  "folder": "pipeline.60977.40380787058",
+  "ms": "25A-196.sb48866132.eb49238598.60903.4925822338.ms",
+  "asdm": "25A-196.sb48866132.eb49238598.60903.4925822338",
+  "config": "C",
+  "t0": 60903.49258969906,
+  "t1": 60903.570801504626,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb20": {
+  "obs_id": 20,
+  "folder": "pipeline.61019.565034722444",
+  "ms": "25A-196.sb48871667.eb49304526.60908.56514821759.ms",
+  "asdm": "25A-196.sb48871667.eb49304526.60908.56514821759",
+  "config": "B",
+  "t0": 60908.56515567129,
+  "t1": 60908.62119849537,
+  "n_phasecal_scans": 8,
+  "fields": {}
+ },
+ "eb21": {
+  "obs_id": 21,
+  "folder": "pipeline.60977.40303240763",
+  "ms": "25A-196.sb48866724.eb49321091.60909.47693131944.ms",
+  "asdm": "25A-196.sb48866724.eb49321091.60909.47693131944",
+  "config": "B",
+  "t0": 60909.478296296285,
+  "t1": 60909.55655439815,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb22": {
+  "obs_id": 22,
+  "folder": "pipeline.60977.411712963134",
+  "ms": "25A-196.sb48868204.eb49332178.60912.464432037035.ms",
+  "asdm": "25A-196.sb48868204.eb49332178.60912.464432037035",
+  "config": "B",
+  "t0": 60912.464991898145,
+  "t1": 60912.54325,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb23": {
+  "obs_id": 23,
+  "folder": "pipeline.60977.40364583349",
+  "ms": "25A-196.sb48865836.eb49332187.60912.54331184027.ms",
+  "asdm": "25A-196.sb48865836.eb49332187.60912.54331184027",
+  "config": "B",
+  "t0": 60912.54331944444,
+  "t1": 60912.62151909722,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "eb24": {
+  "obs_id": 24,
+  "folder": "pipeline.60977.41177083319",
+  "ms": "25A-196.sb48867020.eb49341786.60913.49243398148.ms",
+  "asdm": "25A-196.sb48867020.eb49341786.60913.49243398148",
+  "config": "B",
+  "t0": 60913.49244155092,
+  "t1": 60913.5706568287,
+  "n_phasecal_scans": 11,
+  "fields": {
+   "60": "region33_Xband",
+   "68": "region39_Xband",
+   "59": "region34_Xband",
+   "56": "region22_Xband",
+   "67": "region38_Xband",
+   "29": "region65_Xband",
+   "33": "region60_Xband"
+  }
+ },
+ "_excluded": {
+  "pipeline.61019.41605324065": "restore-only duplicate of eb49031717 (no calibration weblog or caltables); v3 uses pipeline.60977.400439814664. Noted in v1 QA report item m6."
+ }
+}

@@ -1,0 +1,10 @@
+config/site.toml
+input/
+logs/
+products/
+delivery/
+__pycache__/
+data/
+qa/
+VERIFY.md
+casa-*.log
