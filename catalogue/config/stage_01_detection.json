@@ -1,0 +1,183 @@
+{
+  "pipeline": {
+    "name": "M31 JVLA X-band continuum catalogue",
+    "image_version": "v3",
+    "_comment": "Paths are relative to catalogue/. See README.md for local delivery selection. v3 (2026-12-21, user): detection on F2 (f2/, F1 plus the extended clean; the image shown in the paper); sub-bands SB1-SB4 (subbands/, compact and extended clean, common beam 3.36 x 2.85 arcsec) keep the labels spw1-spw4 that the code expects. decision_policy carry_over (user, 2026-11-05): per-source decisions made by eye on an earlier version are applied to the new images where a source matches their position, and listed in results/decisions_check.md for review; reviewed_only would skip them until their reviewed_for lists the new version.",
+    "decision_policy": "carry_over",
+    "data_dir": "../delivery",
+    "results_dir": "results/stage_01_detection",
+    "write_diagnostic_fits": true
+  },
+  "inputs": {
+    "full_band": {
+      "detection": "f2/M31_Xband_{version}_F2.image.fits",
+      "measurement": "f2/M31_Xband_{version}_F2.image.pbcor.fits",
+      "primary_beam": "f2/M31_Xband_{version}_F2.pb.fits",
+      "model": "f2/M31_Xband_{version}_F2.model.fits"
+    },
+    "subbands": [
+      {
+        "label": "spw1",
+        "image": "subbands/M31_Xband_{version}_M4_SB1.image.tt0.fits",
+        "pbcor": "subbands/M31_Xband_{version}_M4_SB1.image.tt0.pbcor.fits",
+        "primary_beam": "subbands/M31_Xband_{version}_M4_SB1.pb.tt0.fits",
+        "nominal_frequency_ghz": 8.487
+      },
+      {
+        "label": "spw2",
+        "image": "subbands/M31_Xband_{version}_M4_SB2.image.tt0.fits",
+        "pbcor": "subbands/M31_Xband_{version}_M4_SB2.image.tt0.pbcor.fits",
+        "primary_beam": "subbands/M31_Xband_{version}_M4_SB2.pb.tt0.fits",
+        "nominal_frequency_ghz": 9.511
+      },
+      {
+        "label": "spw3",
+        "image": "subbands/M31_Xband_{version}_M4_SB3.image.tt0.fits",
+        "pbcor": "subbands/M31_Xband_{version}_M4_SB3.image.tt0.pbcor.fits",
+        "primary_beam": "subbands/M31_Xband_{version}_M4_SB3.pb.tt0.fits",
+        "nominal_frequency_ghz": 10.487
+      },
+      {
+        "label": "spw4",
+        "image": "subbands/M31_Xband_{version}_M4_SB4.image.tt0.fits",
+        "pbcor": "subbands/M31_Xband_{version}_M4_SB4.image.tt0.pbcor.fits",
+        "primary_beam": "subbands/M31_Xband_{version}_M4_SB4.pb.tt0.fits",
+        "nominal_frequency_ghz": 11.511
+      }
+    ]
+  },
+  "source_detection": {
+    "thresh_pix": 5.0,
+    "thresh_isl": 3.0,
+    "rms_box": [
+      197,
+      49
+    ],
+    "rms_box_bright": [
+      74,
+      18
+    ],
+    "adaptive_rms_box": true,
+    "group_by_isl": true,
+    "atrous_do": true
+  },
+  "catalog_selection": {
+    "peak_snr_min": 5.0,
+    "match_radius_arcsec": 1.0,
+    "max_edge_fraction": 0.35,
+    "edge_radius_beams": 2.0,
+    "_comment": "visual_additions: PyBDSF detections below the S/N cut kept after inspecting the Stage 01 gallery panels, matched by position; reviewed_for lists the image versions checked by eye (other versions: see pipeline.decision_policy). visual_rejections records detections that were considered and rejected (not used by the code). Sources with more than max_edge_fraction of a circle of radius max(FWHM, edge_radius_beams beams) outside the mosaic are not catalogued.",
+    "visual_additions": [
+      {
+        "pybdsf_source_id": 2,
+        "ra_deg": 10.851649,
+        "dec_deg": 41.133638,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 8,
+        "ra_deg": 10.789921,
+        "dec_deg": 41.074218,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 39,
+        "ra_deg": 10.667617,
+        "dec_deg": 41.312447,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 42,
+        "ra_deg": 10.639108,
+        "dec_deg": 41.190797,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 46,
+        "ra_deg": 10.617217,
+        "dec_deg": 40.949583,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 60,
+        "ra_deg": 10.566694,
+        "dec_deg": 41.123331,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 62,
+        "ra_deg": 10.560901,
+        "dec_deg": 40.867662,
+        "note": "Visually confirmed by F. Xu (2026-11-03); three PyBDSF Gaussians within 5 arcsec along N-S at S/N ~4 each; one faint elongated source, fitted as a single Gaussian",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 72,
+        "ra_deg": 10.540779,
+        "dec_deg": 41.403507,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 91,
+        "ra_deg": 10.512428,
+        "dec_deg": 41.375621,
+        "note": "Visually confirmed by F. Xu (2026-11-03); two PyBDSF Gaussians",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 107,
+        "ra_deg": 10.440059,
+        "dec_deg": 40.787918,
+        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "pybdsf_source_id": 187,
+        "ra_deg": 10.790827,
+        "dec_deg": 41.29006,
+        "note": "Visually confirmed by F. Xu (2026-11-03); near the mosaic edge (PB 0.22)",
+        "reviewed_for": [
+          "v2"
+        ]
+      }
+    ],
+    "visual_rejections": [
+      {
+        "pybdsf_source_id": 167,
+        "ra_deg": 10.259374,
+        "dec_deg": 41.075338,
+        "reviewed_for": [
+          "v2"
+        ],
+        "note": "Added on 2026-11-03, removed on 2026-11-04 after the Stage 02 QA: suspicious elongated feature next to a brighter source (F. Xu)."
+      }
+    ]
+  }
+}

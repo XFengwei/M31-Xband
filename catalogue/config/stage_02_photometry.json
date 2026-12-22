@@ -1,0 +1,281 @@
+{
+  "base_config": "config/stage_01_detection.json",
+  "results_dir": "results/stage_02_photometry",
+  "workers": 8,
+  "common_beam": {
+    "_comment": "auto: the smallest round beam, in 0.1 arcsec steps, that contains the restoring beam of the full band and every sub-band (4.2 arcsec for imaging v2). A number fixes it.",
+    "major_arcsec": "auto",
+    "minor_arcsec": "auto",
+    "pa_deg": 0.0,
+    "min_kernel_weight": 0.99
+  },
+  "pybdsf_subbands": {
+    "_comment": "rms boxes: auto scales the Stage 01 boxes (pixels) by the ratio of the common beam to the full-band beam, so they span the same number of beams ((312, 78) and (117, 29) for imaging v2); other PyBDSF settings follow Stage 01.",
+    "match_radius_arcsec": 2.0,
+    "rms_box": "auto",
+    "rms_box_bright": "auto"
+  },
+  "crowding": {
+    "_comment": "Sources closer than group_separation_beams common beams, or inside each other's background annulus, are fitted together; all others are masked. Bright sources (peak > bright_peak_mjy) are never grouped; their mask radius is bright_mask_factor x the radius where a Gaussian of their peak falls to 1 sigma. Sources within near_bright_radius_arcmin of a bright source are flagged near_bright_source (imaging artefacts lower the reliability there); sep_bright_arcmin gives the distance.",
+    "group_separation_beams": 2.0,
+    "group_shared_annulus": true,
+    "neighbour_mask_beams": 2.0,
+    "bright_peak_mjy": 10.0,
+    "bright_mask_factor": 3.0,
+    "near_bright_radius_arcmin": 4.5
+  },
+  "gaussian_fit": {
+    "_comment": "Method A on the native full band: one Gaussian per PyBDSF component plus a plane, bounded least squares, Monte Carlo refits on beam-correlated noise. Each component's FWHM is limited to max(max_fwhm_pybdsf_factor x its PyBDSF FWHM, max_fwhm_min_beams beams) and to the fit-window radius; the fit is started from the PyBDSF shapes and from beam-shaped components, keeping the lower cost. Sources whose fitted major axis ends at that limit are flagged (fit_size_at_limit). Compact + diffuse decomposition: a single-component compact source whose size ends at the limit, or whose model misses the data peak (residual at the brightest pixel within peak_search_radius_beams above peak_capture_sigma), is refitted as (a) one compact Gaussian (FWHM <= compact_max_fwhm_beams) and (b) compact + diffuse Gaussian; (b) is kept if it captures the peak and the diffuse flux has S/N >= diffuse_snr_min.",
+    "fit_margin_beams": 3.0,
+    "min_fwhm_beam_minor_fraction": 0.8,
+    "centroid_bound_fwhm_fraction": 0.6,
+    "centroid_bound_min_beams": 0.5,
+    "max_fwhm_pybdsf_factor": 2.5,
+    "max_fwhm_min_beams": 3.0,
+    "peak_capture_sigma": 2.0,
+    "peak_search_radius_beams": 0.6,
+    "compact_max_fwhm_beams": 1.6,
+    "diffuse_snr_min": 3.0,
+    "n_monte_carlo": 200,
+    "seed": 20261103
+  },
+  "aperture": {
+    "_comment": "Method B: circular aperture of radius_fwhm x the source FWHM at the image beam, ramped edge, background annulus annulus_inner-annulus_outer x R with neighbours masked, model-based aperture correction.",
+    "radius_fwhm": 1.0,
+    "min_radius_beams": 1.0,
+    "max_radius_arcsec": 30.0,
+    "annulus_inner": 1.4,
+    "annulus_outer": 2.2,
+    "recentre_iterations": 3,
+    "min_annulus_pixels": 80
+  },
+  "calibration_fractional_error": 0.05,
+  "candidates": {
+    "upturn_inspection_sigma": 0.7,
+    "upturn_level_1_sigma": 1.0,
+    "upturn_level_2_sigma": 2.0,
+    "excess_level_1_sigma": 2.0,
+    "excess_level_2_sigma": 3.0,
+    "ame_min_excess_sigma": 3.0,
+    "ame_min_excess_ratio": 1.2
+  },
+  "injection_test": {
+    "_comment": "Gaussians of known flux, size and spectral index injected into empty areas of the real images (some as pairs 1-2 common beams apart) and measured with the full Stage 02 chain.",
+    "enabled": true,
+    "n_single": 60,
+    "n_pairs": 20,
+    "flux_range_ujy": [
+      40,
+      2000
+    ],
+    "intrinsic_fwhm_range_arcsec": [
+      0.0,
+      6.0
+    ],
+    "pair_separation_beams": [
+      1.0,
+      2.0
+    ],
+    "alpha_range": [
+      -1.2,
+      0.5
+    ],
+    "n_monte_carlo": 50,
+    "seed": 20261104
+  },
+  "extended": {
+    "_comment": "S/N masks of extended sources on the common-beam full band: connected pixels with S/N >= mask_snr touching the fitted half-max ellipse, other sources masked. Saved as a multi-extension FITS (one cutout per source) and a full-grid segmentation map.",
+    "mask_snr": 3.0,
+    "cutout_fwhm_factor": 3.0,
+    "cutout_min_arcsec": 30.0
+  },
+  "source_overrides": {
+    "_comment": "Per-source choices made after inspecting the Stage 02 QA pages, matched to the Stage 01 catalogue by position. single_component: one Gaussian instead of one per PyBDSF component. class extended: allowed to fill the fit window, never decomposed, and given an S/N mask. components: explicit starting positions (beam-shaped Gaussians) replacing PyBDSF's Gaussians, for sources whose PyBDSF decomposition includes artefacts. reviewed_for lists the image versions checked by eye; on other versions a choice is carried over by position or skipped, per pipeline.decision_policy in stage_01_detection.json.",
+    "match_radius_arcsec": 1.0,
+    "sources": [
+      {
+        "name": "M31X J004044.34+404845.6",
+        "ra_deg": 10.1847576,
+        "dec_deg": 40.8126935,
+        "class": "compact",
+        "components": [
+          {
+            "ra_deg": 10.184801,
+            "dec_deg": 40.812661
+          },
+          {
+            "ra_deg": 10.1845133,
+            "dec_deg": 40.8134939
+          },
+          {
+            "ra_deg": 10.1851825,
+            "dec_deg": 40.8107104
+          }
+        ],
+        "note": "QA 2026-11-04 (F. Xu): core, northern knot ~3 arcsec N and southern blob ~8 arcsec S are real; PyBDSF's thin 7x2 arcsec Gaussian across the core is a fitting artefact and is dropped.",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004107.01+410413.1",
+        "ra_deg": 10.2792369,
+        "dec_deg": 41.0703183,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p15; Stage 01 total/peak 165, diffuse emission ~25 arcsec across",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004110.97+404652.6",
+        "ra_deg": 10.295727,
+        "dec_deg": 40.7813034,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p25",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004111.20+404953.7",
+        "ra_deg": 10.2966928,
+        "dec_deg": 40.83161,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p22",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004141.25+410333.4",
+        "ra_deg": 10.4219149,
+        "dec_deg": 41.0592861,
+        "class": "compact",
+        "components": [
+          {
+            "ra_deg": 10.4220684,
+            "dec_deg": 41.0591696
+          },
+          {
+            "ra_deg": 10.42106,
+            "dec_deg": 41.0598595
+          }
+        ],
+        "note": "QA 2026-11-04 (F. Xu): brightest source (S20); two Gaussians only, main body and the secondary peak ~3 arcsec NW. Further Gaussians fitted the radial artefact spokes and a possibly non-Gaussian core, and overlapped.",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004152.39+404642.3",
+        "ra_deg": 10.4683243,
+        "dec_deg": 40.7784237,
+        "single_component": true,
+        "class": "compact",
+        "note": "S/N 108 compact source; PyBDSF wings follow sidelobe streaks and made the methods disagree (QA 2026-11-04)",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004159.48+410228.3",
+        "ra_deg": 10.4978586,
+        "dec_deg": 41.041196,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p87",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004202.98+412232.2",
+        "ra_deg": 10.5124277,
+        "dec_deg": 41.3756212,
+        "single_component": true,
+        "class": "extended",
+        "note": "one-component extended source; two Gaussians overfit it (QA 2026-11-04); extended (visual classification, F. Xu, 2026-11-04): QA p89",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004214.61+405203.5",
+        "ra_deg": 10.5609009,
+        "dec_deg": 40.8676625,
+        "single_component": true,
+        "class": "compact",
+        "note": "PyBDSF 062: three Gaussians within 5 arcsec at S/N ~4 each; one faint elongated source",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004216.62+411731.1",
+        "ra_deg": 10.5692566,
+        "dec_deg": 41.291994,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p119",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004224.31+411731.0",
+        "ra_deg": 10.6012957,
+        "dec_deg": 41.2919525,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p128",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004235.05+412118.7",
+        "ra_deg": 10.6460571,
+        "dec_deg": 41.3552175,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p138",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004240.13+411551.7",
+        "ra_deg": 10.6672209,
+        "dec_deg": 41.2643663,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p142",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004251.62+412634.3",
+        "ra_deg": 10.7150971,
+        "dec_deg": 41.442888,
+        "single_component": true,
+        "class": "compact",
+        "note": "QA 2026-11-04 (F. Xu): one compact source; PyBDSF's two elongated Gaussians fit the artefact spokes.",
+        "reviewed_for": [
+          "v2"
+        ]
+      },
+      {
+        "name": "M31X J004319.75+410612.9",
+        "ra_deg": 10.8323118,
+        "dec_deg": 41.1035876,
+        "class": "extended",
+        "note": "extended (visual classification, F. Xu, 2026-11-04): QA p177",
+        "reviewed_for": [
+          "v2"
+        ]
+      }
+    ]
+  },
+  "split_multi_component": {
+    "_comment": "User, 2026-11-05: a Stage 01 source fitted with several Gaussians is split into one catalogue source per component (each measured, classified and named on its own), linked by cluster_id / cluster_name / n_in_cluster. Components come from PyBDSF's Gaussians, or from an override's given components (the S/N of a given component is that of the PyBDSF Gaussian within component_match_arcsec, else its peak pixel / local rms). Components of one cluster are always fitted together and are not decomposed into compact + diffuse; PyBDSF band fluxes are not used for them (a band source there may be the whole cluster). Sources with single_component or class extended are not split.",
+    "enabled": true,
+    "component_match_arcsec": 1.5
+  }
+}
