@@ -37,7 +37,7 @@ function render(){
  el('nav').innerHTML=data.map(x=>'<a class="'+(x===d?'active':'')+'" href="#id-'+x.Source_id+'">ID '+x.Source_id+' · '+x.reason+'<br><small>'+x.Name+'</small></a>').join('');
  if(!d){el('#view').textContent='No match. Change the ID or selection.';return}
  const ps=entries(d),groups=[...new Set(ps.map(p=>p.group_id))];
- el('#view').innerHTML='<h2>Detection '+d.Source_id+' · '+d.reason+'</h2>'+d.Name+'<p>PB '+num(d.pb_response,3)+' · Peak S/N '+num(d.snr_scaled)+' · Initial Gaussians '+d.n_gaussians+' · Entries '+ps.length+'</p><a href="#id-'+d.Source_id+'">Permanent link to detection</a><hr>'+ps.map(detail).join('')+groups.map(g=>{const src='groups/g-'+String(g+1).padStart(3,'0')+'.jpg';return '<h3>Fit group '+g+'</h3><a href="'+src+'"><img alt="Observed image, model and residual for group '+g+'" src="'+src+'"></a>'}).join('');
+ el('#view').innerHTML='<h2>Detection '+d.Source_id+' · '+d.reason+'</h2>'+d.Name+'<p>PB '+num(d.pb_response,3)+' · Peak S/N '+num(d.snr_scaled)+' · Initial Gaussians '+d.n_gaussians+' · Entries '+ps.length+'</p><a href="#id-'+d.Source_id+'">Permanent link to detection</a><hr>'+ps.map(detail).join('')+groups.map(g=>{const file='g-'+String(g+1).padStart(3,'0'),src='panels/'+file+'.png';return '<h3>Fit group '+g+'</h3><a href="'+src+'"><img alt="Observed image, model and residual for group '+g+'" src="'+src+'"></a><p>Fixed scales as in Fig. 11. Values beyond the colour bars saturate. <a href="groups/'+file+'.jpg">Full diagnostics with individual scales</a></p>'}).join('');
 }
 el('#search').oninput=el('#filter').onchange=render;window.onhashchange=render;render();
 </script></html>
