@@ -40,7 +40,24 @@ review its output and obtain approval before continuing.
    `results/decisions_check.md`. Review these before photometry.
 5. `photometry` measures flux densities and spectral indices.
 6. `completeness` measures recovery and reliability.
-7. `catalogue` assembles the source table and diagnostics.
+7. `catalogue` validates the saved measurements and builds the v3 release.
+
+### Stage 04 release
+
+After approval, run `python scripts/run_m31_pipeline.py --stage catalogue`.
+The [published catalogue](https://xfengwei.github.io/M31-Xband/) contains the
+206 sources and the component, aperture and detection supplements. See
+the [column guide](https://xfengwei.github.io/M31-Xband/release/columns.html)
+for units. Local products are under `results/stage_04_catalogue/`. Extract
+`website.zip` and open index.html to review them offline.
+
+To prepare the validated archive in a separate gh-pages checkout, run
+`python scripts/prepare_release_site.py /path/to/pages-checkout`.
+This writes the release tables, browser guide and diagnostics into that checkout.
+Review changes before publishing. Stage 04 does not refit sources or publish to GitHub.
+A successful run ends with verified checksums and a completion line in
+`results/stage_04_catalogue/run.log`. Review [the release procedure](docs/catalogue_methods.md#5-stage-04--reviewed-v3-release)
+before using another delivery.
 
 The [methods](docs/catalogue_methods.md) and [log](docs/catalogue_log.md) record the adopted v3 selection above the historical v2 material.
 

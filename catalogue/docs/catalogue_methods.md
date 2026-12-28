@@ -10,7 +10,7 @@ The inverted-image comparison uses all passing parent detections before visual r
 
 [Gallery](../results/stage_01_detection/figures/cutouts/selection_review.html) · [Counts](../results/negative_pix5_isl3/reliability.csv) · [Pipeline status](../README.md)
 
-The same scaled_noise and passes_cuts functions serve detection and Stage 03. Only positive survey parents receive morphology review. Seven of 184 passing detections are extended only. The 177 retained parents define the sample. Splitting happens later. Child peak ratios use the parent scaled noise for a diagnostic flag and cannot add or remove parents. Combined entries occur in parents 51, 54, 128, 174, 176 and 181. Neither half-band consistency nor alternative fits affect admission.
+The same scaled_noise and passes_cuts functions serve detection and Stage 03. Only positive survey parents receive morphology review. Seven of 184 passing detections are extended only. The 177 parents with assigned compact components supply 199 fitted entries. The other seven supply direct aperture measurements. Splitting happens later. Child peak ratios use the parent scaled noise for a diagnostic flag and cannot add or remove parents. Combined entries occur in parents 51, 54, 128, 174, 176 and 181. Neither half-band consistency nor alternative fits affect admission.
 
 ## Stage 02 · v3 measurements
 
@@ -23,6 +23,8 @@ The native F2 Gaussian fit supplies integrated flux. For combined entries the pe
 Use the FITS frequency axis. Fit S10 (nonnegative) and α to signed flux densities with statistical weights in at least three sub-bands. Exclude F2. Reject slopes at the numerical search limits (±50). Scale the local slope standard error by max(1, √reduced χ²). Add 0.03 in quadrature, plus 0.15 for S4. Flag absent slopes or total uncertainties ≥1. This local approximation is least reliable for faint sources.
 
 Apply the 5% common absolute scale term to fluxes only. Use the nearest pointing from meta/pointings.json to assign the 32 weak fields listed in the delivery README. For S/N below 30 there, add 10% for peaks and 5% for integrated flux in quadrature. Apply 3% additional flux uncertainty to the S4 parent and its components. Flag positions within 4.5′ of S20 or S17 for peeling review. No automatic flux correction. Injections are disabled. Science classification is deferred.
+
+For ID 138, the compact fit uses the beam shape and a free centroid. The low S/N flag remains. The binary resolution criterion and [current Stage 04 release](#5-stage-04--reviewed-v3-release) supersede earlier size classes.
 
 ## Historical v2 record
 
@@ -426,89 +428,79 @@ Imaging v2 (2026-11-04, 4500 injected sources):
 
 ---
 
-## 5. Stage 04: size classes and the final catalogue
+## 5. Stage 04 — reviewed v3 release
 
-Rules agreed with the user on 2026-11-05 (`config/stage_04_catalogue.json`).
+### 5.1 Inputs and identity
 
-### 5.1 Size class
+Run only the catalogue stage after approval. The command is
+`python scripts/run_m31_pipeline.py --stage catalogue` in the m31 environment.
+The stage reads the saved detection, photometry, aperture, review and
+comparison products and checks that Stages 02 and 03 are current. It
+uses the existing website renderer for diagnostics. It performs no
+source finding, image fitting, injections, cross-matching or publication.
 
-Every source gets one of three size classes from its Stage 02 joint Gaussian
-fit (method A), in this order:
+Join each source to the original selection record by `parent`. The cuts
+apply to the detection, with PB ≥ 0.15 and PB-scaled peak S/N > 4.75.
+The selection record includes all 285 detections. Of the 184 selected,
+177 yield 199 fitted entries and seven yield one direct aperture each.
+Completeness and reliability describe the parent selection. The survey
+statistics are documented in `results/stage_03_completeness/isolated_statistics.md`
+and Section 5.3 of the paper.
 
-1. **resolved**: the observed (not deconvolved) size is at least 3 × the
-   restoring-beam major axis, 3 × 2.90″ = 8.7″ (`resolved_beams`).
-   - The observed size of a single Gaussian is its FWHM major axis. Every
-     cluster member is a single Gaussian and is sized on its own.
-   - For a core + diffuse source it is the FWHM major axis of the diffuse
-     component.
-2. **point**: a single compact Gaussian whose fitted area divided by the beam
-   area, (major × minor) / (beam major × beam minor), is no larger than the
-   point-source limit at the source's S/N (§5.2).
-3. **marginally resolved**: everything else. Core + diffuse sources are
-   never point sources.
+Use `entry` to join measurements. It stays distinct from the parent,
+the fit group and the component number. For entry 297, for example, the
+parent is 141. G1 integrates one compact Gaussian (193 entries). GM sums
+assigned compact components (six entries). These sums exclude all ten
+separately modelled diffuse components. AP reports the direct signed
+sum in the adopted aperture. Its trial Gaussian is diagnostic only.
 
-The extent of a whole cluster (outer edges of all members' half-maximum
-ellipses) is given separately as `cluster_extent_arcsec`; it does not enter
-the class of the members.
+### 5.2 Resolution
 
-### 5.2 Point-source limit
+The release copies the Stage 02 classification. A positive deconvolved
+major axis in strictly more than 95% of the 200 noise refits gives
+131 resolved sources. Entries 53, 106 and 185 lie exactly at 95% and
+are unresolved. The 68 unresolved sources include six with the compact
+shape fixed to the beam. This flag describes the fitting assumption.
+The stored fraction of zero for these six follows from the constraint.
+For GM, sizes refer to the second moments of the combined model.
+A diffuse fit never determines the resolution of a compact core.
 
-The fitted size of a true point source scatters above the beam, and more so
-at low S/N, because the noise is correlated on scales larger than the beam
-(§3.3). The limit is therefore measured on injected point sources:
+Observed axes remain available for every fitted source. Deconvolved
+sizes are blank for unresolved entries. For the 34 resolved entries
+with a nonpositive fitted intrinsic minor axis, only the major-axis
+size and its uncertainty are given. A positive best-fit minor axis
+does not establish a separate 95% detection on that axis. AP entries
+have no resolution class. D50 and D90 are observed aperture diameters.
 
-- The Stage 03 point sources that passed the catalogue selection are injected
-  again, at the same positions and peaks, into the native full-band image.
-- They are measured with exactly the Stage 02 fit, including the compact /
-  diffuse decomposition, but without Monte Carlo errors, which the best fit
-  does not depend on.
-- In bins of PyBDSF peak S/N (the catalogue S/N), the 95th percentile of the
-  area ratio (`envelope_percentile`) is fitted with 1 + a S/N^−b.
-- **Floor at high S/N** (user, 2026-11-05). The injections reach S/N ≈ 67, and
-  the fitted curve tends to 1 beyond that. Bright injected point sources do
-  not get that close: pixelisation and the fit leave a small excess. The
-  limit is therefore the curve, but never below a floor: the same
-  percentile for the injected point sources above S/N 40
-  (`envelope_floor_snr_min`). Without it, sources brighter than the
-  injections would be judged against a limit no injected point source meets.
+### 5.3 Tables and diagnostics
 
-Caveat: injected point sources have exactly the restoring-beam shape, so at
-high S/N the limit may be too strict if real point sources are slightly
-broadened by residual calibration errors. Deconvolved sizes with Monte Carlo
-errors are given in the catalogue for every source.
+The `catalogs/` directory in `results/stage_04_catalogue/` contains
+four FITS/CSV pairs and a column guide. The main table is
+`m31_xband_catalogue_v3`. The other tables carry the suffixes
+`_components`, `_apertures` and `_detections`. All release fluxes are
+in µJy and peaks in µJy/beam. The native tables keep their original
+units. The aperture supplement includes both sky estimates, blank
+aperture counts, diameter percentiles and the warnings for 25 and 171.
+Statistical and total errors remain separate. The nine native
+Gaussian/aperture differences above 20% and the statistical
+method-disagreement flags are separate review prompts.
 
-### 5.3 Morphology flags
+Extract `website.zip` and open `index.html`. The release links at the
+top serve the identical release tables. The diagnostic downloads retain
+their own original units as labelled on the page. Source pages show
+the parent selection, group fits, residuals, masks, growth curves,
+signed spectral measurements and uncertainties.
 
-These are kept beside the size class: `morph_extended` (the visual class,
-with an S/N ≥ 3 mask), `in_cluster` (a member of a split multi-component
-source, with `cluster_name`, `n_in_cluster` and `cluster_extent_arcsec`),
-`morph_core_diffuse` (compact core plus a diffuse Gaussian),
-`near_bright_source` and `flag_below_snr_cut` (a cluster member below the
-catalogue S/N of 5).
+### 5.4 Verification
 
-### 5.4 Products
-
-- **Release catalogue** `m31_xband_catalogue_v2.fits` / `.csv`: units and a
-  description for every column (FITS `TCOMMn`), listed in
-  `m31_xband_catalogue_v2_columns.md`.
-  - Flux densities are in mJy: the adopted values per band with their method
-    range, the native fit flux, and the diffuse and mask fluxes.
-  - Sizes are given both observed and deconvolved.
-  - It also has the spectral index, the 11.5 GHz flags, the size class and
-    the morphology flags.
-- **One diagnostic figure per source** (`figures/sources/`), in three rows:
-  - the image in the full band and the four sub-bands;
-  - the method A fit (data, model with component ellipses, residual) and the
-    aperture growth curve;
-  - the spectrum for every method, with the power law and a summary of the
-    numbers.
-
-  The Stage 02 fits are recomputed for the figures and checked to reproduce
-  the Stage 02 parameters.
-- `figures/qa_resolved_not_extended.pdf`: resolved sources that are not in
-  the visual extended class, for a check by eye.
-- The online [Source catalogue](catalogue-sources.html) page lists every
-  source with its diagnostics.
+The configured counts and IDs are regression checks for v3. The stage
+checks the parent cuts, entry assignments, component sums, beam flags,
+resolution boundary, flux and spectral agreement and aperture statistics.
+It reads back every table, validates the gallery and verifies the archive
+before installing products. A lock prevents duplicate builds. The
+provenance record is installed last and stores input and output hashes.
+A failed check stops release. Inspect `run.log` and the summary before
+using the output. Never change the expected counts just to pass a check.
 
 ---
 
@@ -621,51 +613,12 @@ again (about 12 minutes).
 
 For example, re-imaged data with the bright sources peeled.
 
-**Automatic rerun (user, 2026-11-05).** The whole catalogue is redone by one
-command:
-
-1. Put the delivery under `data/JVLA/X-band/C-Array/<version>/delivery/`,
-   with the v2 file names (`M31.Xband.<version>.final.image.tt0.fits`,
-   `….spw1.image.tt0.pbcor.fits`, …). Paths and file names in
-   `config/stage_01_detection.json` contain `{version}`, so only
-   `pipeline.image_version` changes. If the new delivery is named
-   differently, edit the file names there (and the sub-band
-   `nominal_frequency_ghz` if the bands change).
-2. `python scripts/run_m31_pipeline.py --stage all`. It runs `validate`,
-   `detection`, `gallery`, `photometry`, `completeness`, `catalogue` and
-   `decisions` in order, stopping at the first error. A stage that is
-   already current is skipped. Stage 03 realisations made for the previous
-   images are discarded and rerun (a manual `--stage completeness` stops
-   and asks for `--force` instead).
-   - The decisions made by eye on v2 are carried over (§6).
-   - The common beam, the Stage 02 rms boxes and the point-source limit
-     (Stage 04, from new injections) follow the new images automatically.
-   - Multi-component sources are split into their components again (§3.2).
-   - The release catalogue is named after the version
-     (`m31_xband_catalogue_<version>.fits`).
-3. Rebuild the local pages with `python scripts/build_catalogue_pages.py`.
-   The source catalogue page takes its numbers from the products; the log
-   and methods text are written by hand.
-
-The results folders are overwritten (user, 2026-11-05); copy them first to
-keep the previous products.
-
-**Review afterwards.** The run is complete without a review, but these are
-for a look by eye:
-
-- `results/decisions_check.md`: each carried-over decision, with the new
-  source it matched. Check its gallery panel and Stage 02 QA page, then add
-  the new version to `reviewed_for`, or edit or delete the decision. A
-  decision with no match is listed as "carried over, no match".
-- New detections just below S/N 5 (gallery) that might be added by eye.
-- The Stage 02 QA PDF. With peeled images, check whether the bright-source
-  settings (`crowding.bright_*`) and the bright-source overrides are still
-  needed.
-- If the pixel size or beam changes a lot, the Stage 01 rms boxes (in
-  pixels).
-
-After any change to the decisions, run `--stage all` again: only the stages
-affected are recomputed.
+The Stage 04 configuration and checks here describe v3. Review the
+input names, geometry, thresholds and overrides for any new delivery.
+Run each authorised stage separately and inspect its products before
+continuing. Review the new parent and entry associations, photometry,
+apertures and completeness results before configuring a new release.
+Preserve the existing v3 products.
 
 ---
 
@@ -686,9 +639,7 @@ affected are recomputed.
   injection test does not yet include compact + diffuse sources.
 - Cluster members come from PyBDSF's decomposition (or components given by
   eye). Where a member is a Gaussian fitted to part of one smooth
-  structure rather than a separate object, its point / resolved class
-  describes that Gaussian only; `cluster_extent_arcsec` gives the size of
-  the whole.
+  structure rather than a separate object, the resolution flag describes the individual entry.
 - Residual artefacts around the two brightest sources (radial spokes) remain
   in imaging v2; sources within 4.5′ of them are flagged.
 - For extended sources the Gaussian and mask fluxes can differ several-fold;

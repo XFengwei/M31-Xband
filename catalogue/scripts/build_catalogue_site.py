@@ -39,6 +39,9 @@ group_views(stage,p,parts,out)
 p=p[cols].copy()
 p['flags']=q['flags'].fillna('').values
 methods=pd.read_csv(results/'methods/catalogue.csv')
+# A major-axis resolution does not imply a measured minor axis.
+methods.loc[methods.dc_minor==0,'dc_minor']=np.nan
+parts.loc[parts.dc_minor==0,'dc_minor']=np.nan
 by_entry=methods.set_index('entry')
 for col in ['shape','beam_constrained','mc_resolved_fraction','dc_major','dc_minor','dc_pa']:
     p['resolution' if col=='shape' else col]=p.Source_id.map(by_entry[col])
@@ -46,6 +49,7 @@ assert p.resolution.isin(['resolved','unresolved']).all()
 parts.loc[parts.Name.isin(p.loc[p.resolution=='unresolved','Name']),['dc_major','dc_minor','dc_pa']]=np.nan
 assert len(methods)==206 and set(methods.parent)==set(d.loc[d.entries.gt(0)|(d.reason=='extended only'),'Source_id'])
 shutil.copytree(results/'methods',out/'methods',dirs_exist_ok=True)
+methods.to_csv(out/'methods/catalogue.csv',index=False)
 extended_input=d.copy()
 d['entries']=d.Source_id.map(methods.parent.value_counts()).fillna(0).astype(int)
 for name,t in [('detections',d),('photometry',p),('components',parts.drop(columns='Source_index'))]:

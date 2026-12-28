@@ -2,35 +2,12 @@
   "photometry_config": "config/stage_02_photometry.json",
   "completeness_config": "config/stage_03_completeness.json",
   "results_dir": "results/stage_04_catalogue",
-  "classification": {
-    "_comment": "Size class (user, 2026-11-05). resolved: observed (not deconvolved) FWHM major axis >= resolved_beams x the restoring-beam major axis; for multi-component sources the observed extent of all components together (outer edges of their half-maximum ellipses), for core+diffuse sources the observed FWHM of the diffuse component. point: a single compact Gaussian whose fitted area (major x minor) / beam area is at most the envelope_percentile of the same ratio for injected point sources at the same S/N (the larger of a fitted curve 1 + a S/N^-b and a floor: the same percentile for injected point sources above envelope_floor_snr_min, so the curve is not extrapolated below what bright injected point sources reach). marginally resolved: everything else.",
-    "resolved_beams": 3.0,
-    "envelope_percentile": 95.0,
-    "envelope_snr_bin_edges": [
-      5,
-      6,
-      7,
-      8,
-      10,
-      12,
-      15,
-      20,
-      30,
-      60
-    ],
-    "envelope_min_per_bin": 15,
-    "envelope_floor_snr_min": 40.0
-  },
-  "envelope_injection": {
-    "_comment": "The Stage 03 point sources (intrinsic FWHM 0) that passed the catalogue selection are injected again, at the same positions and peaks, into the native full-band image and measured with the Stage 02 joint Gaussian fit (method A), so the envelope uses the same fit as the real sources. Monte Carlo errors are not needed for the envelope.",
-    "n_monte_carlo": 0
-  },
-  "diagnostics": {
-    "_comment": "One figure per source: images (native full band and four sub-bands), the method A fit and aperture, and the spectrum.",
-    "min_radius_arcsec": 20.0,
-    "size_factor": 2.0,
-    "dpi": 100,
-    "format": "jpg"
-  },
-  "workers": 8
+  "version": "v3",
+  "expected": {
+    "detections": 285, "selected": 184, "entries": 206, "components": 215,
+    "G1": 193, "GM": 6, "AP": 7, "resolved": 131, "unresolved": 68,
+    "beam_ids": [57, 58, 138, 139, 208, 297],
+    "boundary_ids": [53, 106, 185],
+    "discrepancy_ids": [5, 57, 58, 78, 99, 109, 138, 289, 300]
+  }
 }
