@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M31 · Stage 04 column descriptions</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#eff4f8;color:#09264c;font:16px/1.5 system-ui}header{background:#08264d;color:white;padding:25px 4%}header a{color:#b4dcff}h1{margin:6px 0;font-size:clamp(24px,4vw,37px)}header span{color:#aad4ff;letter-spacing:.1em;font-size:13px}main{max-width:1350px;margin:auto;padding:20px 4%}section{background:white;padding:18px;border-radius:8px;min-width:0}input,select{padding:9px;font:inherit;width:100%;border:1px solid #92acc7;border-radius:4px;margin:5px 0}nav{overflow:auto;max-height:62vh}nav a{display:block;padding:8px;text-decoration:none;border-bottom:1px solid #dfe8ee}nav a.active{background:#164f91;color:white}a{color:#145a9d}h2,h3{margin:.2em 0}p{margin:.6em 0}img{width:100%;display:block}article{display:grid;grid-template-columns:300px 1fr;gap:16px;margin:15px 0}table{border-collapse:collapse;width:100%;font:14px/1.55 system-ui;font-variant-numeric:tabular-nums}td,th{padding:5px;text-align:right;border-bottom:1px solid #dee9f2}td:first-child,th:first-child{text-align:left}small{font-size:13px}div{overflow:auto}summary{cursor:pointer;font-weight:600}strong{color:#9c420f}@media(max-width:780px){article{display:block}nav{max-height:170px}section{margin-bottom:12px;padding:12px}h2{font-size:18px}}
+summary{cursor:pointer;color:#1c5cab;font-weight:600}details{margin:1em 0}
+</style>
+
+<header><a href="../">← Catalogue</a><h1>Stage 04 · Column descriptions</h1></header><main>
+<a download href="m31_xband_catalogue_v3_columns.md">Download Markdown</a>
+<p>Fluxes are in µJy, peaks in µJy/beam, coordinates and angles in degrees, sizes in arcsec.</p>
+<p>Blank values are unavailable. Flags use 1 for true and 0 for false. No flag rejects a source.</p>
+<p>The Gaussian fit gives observed FWHM. GM uses second moments. Deconvolved fit axes (dc) are omitted for unresolved entries and nonpositive minor axes are blank. PA is east of north.</p>
+<p>SPW1–4 follow increasing frequency. Signed template fluxes are retained. Errors include calibration unless labelled statistical. The disagree flags mark a difference exceeding three combined statistical errors between photometry methods.</p>
+<p>AP rows use the inner sky annulus (1.25–1.65 R). Outer (1.65–2.05 R) tests background sensitivity. D50 and D90 are observed diameters enclosing 50% and 90% of the aperture flux. p16 and p84 are percentile endpoints at fixed radius.</p>
+<section><h2>Catalogue (206 rows)</h2><div><table>
+<tr><th style="text-align:left">Column</th><th style="text-align:left">Unit</th><th style="text-align:left">Meaning</th></tr>
+<tr><td style="text-align:left">entry</td><td style="text-align:left">—</td><td style="text-align:left">Unique source ID in the main table. Links the supplementary measurements.</td></tr>
+<tr><td style="text-align:left">parent</td><td style="text-align:left">—</td><td style="text-align:left">Original PyBDSF detection ID. Selection applies here.</td></tr>
+<tr><td style="text-align:left">RA</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 right ascension. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">DEC</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 declination. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">method</td><td style="text-align:left">—</td><td style="text-align:left">G1 single Gaussian, GM summed compact components, AP direct aperture.</td></tr>
+<tr><td style="text-align:left">parent_snr</td><td style="text-align:left">—</td><td style="text-align:left">PB-scaled fitted peak S/N of the original detection.</td></tr>
+<tr><td style="text-align:left">PB</td><td style="text-align:left">—</td><td style="text-align:left">Normalized primary beam response at detection.</td></tr>
+<tr><td style="text-align:left">flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Integrated flux density. In the component table this is one Gaussian.</td></tr>
+<tr><td style="text-align:left">error</td><td style="text-align:left">uJy</td><td style="text-align:left">Total uncertainty including calibration.</td></tr>
+<tr><td style="text-align:left">alpha</td><td style="text-align:left">—</td><td style="text-align:left">Signed sub-band flux fit, S proportional to frequency raised to alpha.</td></tr>
+<tr><td style="text-align:left">alpha_err</td><td style="text-align:left">—</td><td style="text-align:left">Total spectral index uncertainty.</td></tr>
+<tr><td style="text-align:left">review</td><td style="text-align:left">—</td><td style="text-align:left">Absolute difference between fitted and aperture flux exceeds 20% of aperture flux.</td></tr>
+<tr><td style="text-align:left">flags</td><td style="text-align:left">—</td><td style="text-align:left">Review notes preserved from the approved catalogue.</td></tr>
+<tr><td style="text-align:left">Name</td><td style="text-align:left">—</td><td style="text-align:left">Retained catalogue identifier. Use RA and DEC for positions.</td></tr>
+<tr><td style="text-align:left">stat_error</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical uncertainty from refits or blank apertures.</td></tr>
+<tr><td style="text-align:left">aperture_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Direct sum for AP or corrected aperture check for G1 and GM.</td></tr>
+<tr><td style="text-align:left">aperture_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical uncertainty of aperture_flux.</td></tr>
+<tr><td style="text-align:left">R</td><td style="text-align:left">arcsec</td><td style="text-align:left">Aperture radius. G1/GM use corrected checks, AP uses signed unmasked pixels.</td></tr>
+<tr><td style="text-align:left">D50</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed diameter enclosing 50 percent of the direct aperture flux.</td></tr>
+<tr><td style="text-align:left">D90</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed diameter enclosing 90 percent of the direct aperture flux.</td></tr>
+<tr><td style="text-align:left">mask_sensitive</td><td style="text-align:left">—</td><td style="text-align:left">Neighbour mask removes part of the aperture. No interpolation.</td></tr>
+<tr><td style="text-align:left">background_sensitive</td><td style="text-align:left">—</td><td style="text-align:left">Sensitive to aperture extent and choice of background.</td></tr>
+<tr><td style="text-align:left">resolution</td><td style="text-align:left">—</td><td style="text-align:left">Resolved only for a positive intrinsic major axis in &gt;95% of refits. Blank for AP.</td></tr>
+<tr><td style="text-align:left">fit_model</td><td style="text-align:left">—</td><td style="text-align:left">Native F2 Gaussian model chosen during decomposition.</td></tr>
+<tr><td style="text-align:left">mc_resolved_fraction</td><td style="text-align:left">—</td><td style="text-align:left">Fraction of 200 refits with positive intrinsic major axis.</td></tr>
+<tr><td style="text-align:left">beam_constrained</td><td style="text-align:left">—</td><td style="text-align:left">Compact shape imposed. The resolution fraction is zero by construction.</td></tr>
+<tr><td style="text-align:left">E_RA</td><td style="text-align:left">arcsec</td><td style="text-align:left">Monte Carlo uncertainty in eastward offset.</td></tr>
+<tr><td style="text-align:left">E_DEC</td><td style="text-align:left">arcsec</td><td style="text-align:left">Monte Carlo uncertainty in northward offset.</td></tr>
+<tr><td style="text-align:left">group_id</td><td style="text-align:left">—</td><td style="text-align:left">Stage 02 joint fit group, shared by neighbours fitted together.</td></tr>
+<tr><td style="text-align:left">group_size</td><td style="text-align:left">—</td><td style="text-align:left">Number of entries fitted jointly.</td></tr>
+<tr><td style="text-align:left">n_components</td><td style="text-align:left">—</td><td style="text-align:left">Number of compact Gaussians contributing to the adopted flux.</td></tr>
+<tr><td style="text-align:left">cluster_id</td><td style="text-align:left">—</td><td style="text-align:left">Stage 02 identifier for entries originating in the same detection.</td></tr>
+<tr><td style="text-align:left">n_in_cluster</td><td style="text-align:left">—</td><td style="text-align:left">Number of entries in this detection cluster.</td></tr>
+<tr><td style="text-align:left">snr_peak</td><td style="text-align:left">—</td><td style="text-align:left">Entry peak S/N used for diagnostics. No selection on children.</td></tr>
+<tr><td style="text-align:left">has_diffuse</td><td style="text-align:left">—</td><td style="text-align:left">A separate diffuse model was excluded from the compact flux.</td></tr>
+<tr><td style="text-align:left">near_bright_source</td><td style="text-align:left">—</td><td style="text-align:left">Proximity to a bright source may affect reliability.</td></tr>
+<tr><td style="text-align:left">fit_size_at_limit</td><td style="text-align:left">—</td><td style="text-align:left">A fitted compact width reached its allowed upper bound.</td></tr>
+<tr><td style="text-align:left">fit_decomposition_flagged</td><td style="text-align:left">—</td><td style="text-align:left">Stage 02 marked the decomposition for inspection.</td></tr>
+<tr><td style="text-align:left">weak_selfcal</td><td style="text-align:left">—</td><td style="text-align:left">Additional uncertainty for weak self-calibration.</td></tr>
+<tr><td style="text-align:left">peel_zone</td><td style="text-align:left">—</td><td style="text-align:left">Within the configured radius of a peeled source.</td></tr>
+<tr><td style="text-align:left">s4</td><td style="text-align:left">—</td><td style="text-align:left">Additional calibration terms for S4.</td></tr>
+<tr><td style="text-align:left">adopt_alpha_uncertain</td><td style="text-align:left">—</td><td style="text-align:left">Spectral index unavailable or total error at least one.</td></tr>
+<tr><td style="text-align:left">adopt_n_valid_subbands</td><td style="text-align:left">—</td><td style="text-align:left">Number of valid sub-band measurements.</td></tr>
+<tr><td style="text-align:left">adopt_E_alpha_stat</td><td style="text-align:left">—</td><td style="text-align:left">Statistical uncertainty on the spectral index.</td></tr>
+<tr><td style="text-align:left">alpha_sys</td><td style="text-align:left">—</td><td style="text-align:left">Relative calibration term in the spectral index uncertainty.</td></tr>
+<tr><td style="text-align:left">adopt_chi2red_alpha_all_8p5_11p5</td><td style="text-align:left">—</td><td style="text-align:left">Reduced chi-square of the sub-band power law.</td></tr>
+<tr><td style="text-align:left">low_snr</td><td style="text-align:left">—</td><td style="text-align:left">Weak flux, explicit low S/N review or faint child.</td></tr>
+<tr><td style="text-align:left">in_cluster</td><td style="text-align:left">—</td><td style="text-align:left">Multiple catalogue entries in the detection cluster.</td></tr>
+<tr><td style="text-align:left">fit_peak</td><td style="text-align:left">uJy / beam</td><td style="text-align:left">Maximum fitted compact peak in F2.</td></tr>
+<tr><td style="text-align:left">fit_peak_err_stat</td><td style="text-align:left">uJy / beam</td><td style="text-align:left">Statistical peak uncertainty.</td></tr>
+<tr><td style="text-align:left">fit_peak_err</td><td style="text-align:left">uJy / beam</td><td style="text-align:left">Peak uncertainty including calibration.</td></tr>
+<tr><td style="text-align:left">fwhm_major</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed major FWHM.</td></tr>
+<tr><td style="text-align:left">fwhm_minor</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed minor FWHM.</td></tr>
+<tr><td style="text-align:left">fwhm_pa</td><td style="text-align:left">deg</td><td style="text-align:left">Observed position angle east of north.</td></tr>
+<tr><td style="text-align:left">fwhm_major_err</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed major FWHM uncertainty.</td></tr>
+<tr><td style="text-align:left">fwhm_minor_err</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed minor FWHM uncertainty.</td></tr>
+<tr><td style="text-align:left">dc_major</td><td style="text-align:left">arcsec</td><td style="text-align:left">Deconvolved major FWHM.</td></tr>
+<tr><td style="text-align:left">dc_minor</td><td style="text-align:left">arcsec</td><td style="text-align:left">Deconvolved minor FWHM.</td></tr>
+<tr><td style="text-align:left">dc_pa</td><td style="text-align:left">deg</td><td style="text-align:left">Deconvolved position angle east of north.</td></tr>
+<tr><td style="text-align:left">dc_major_err</td><td style="text-align:left">arcsec</td><td style="text-align:left">Deconvolved major FWHM uncertainty.</td></tr>
+<tr><td style="text-align:left">dc_minor_err</td><td style="text-align:left">arcsec</td><td style="text-align:left">Deconvolved minor FWHM uncertainty.</td></tr>
+<tr><td style="text-align:left">nu_fullband</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of fullband.</td></tr>
+<tr><td style="text-align:left">fullband_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in fullband.</td></tr>
+<tr><td style="text-align:left">nu_spw1</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw1.</td></tr>
+<tr><td style="text-align:left">spw1_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw1.</td></tr>
+<tr><td style="text-align:left">spw1_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw1.</td></tr>
+<tr><td style="text-align:left">spw1_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw1.</td></tr>
+<tr><td style="text-align:left">spw1_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw1.</td></tr>
+<tr><td style="text-align:left">nu_spw2</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw2.</td></tr>
+<tr><td style="text-align:left">spw2_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw2.</td></tr>
+<tr><td style="text-align:left">spw2_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw2.</td></tr>
+<tr><td style="text-align:left">spw2_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw2.</td></tr>
+<tr><td style="text-align:left">spw2_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw2.</td></tr>
+<tr><td style="text-align:left">nu_spw3</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw3.</td></tr>
+<tr><td style="text-align:left">spw3_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw3.</td></tr>
+<tr><td style="text-align:left">spw3_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw3.</td></tr>
+<tr><td style="text-align:left">spw3_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw3.</td></tr>
+<tr><td style="text-align:left">spw3_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw3.</td></tr>
+<tr><td style="text-align:left">nu_spw4</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw4.</td></tr>
+<tr><td style="text-align:left">spw4_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw4.</td></tr>
+<tr><td style="text-align:left">spw4_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw4.</td></tr>
+<tr><td style="text-align:left">spw4_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw4.</td></tr>
+<tr><td style="text-align:left">spw4_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw4.</td></tr>
+</table></div></section><br>
+<section><h2>Components (215 rows)</h2><div><table>
+<tr><th style="text-align:left">Column</th><th style="text-align:left">Unit</th><th style="text-align:left">Meaning</th></tr>
+<tr><td style="text-align:left">group</td><td style="text-align:left">—</td><td style="text-align:left">Stage 02 joint fit group.</td></tr>
+<tr><td style="text-align:left">component</td><td style="text-align:left">—</td><td style="text-align:left">Zero-based component within the fit group.</td></tr>
+<tr><td style="text-align:left">role</td><td style="text-align:left">—</td><td style="text-align:left">Gaussian role. Only main and compact contribute to the entry flux.</td></tr>
+<tr><td style="text-align:left">RA</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 right ascension. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">DEC</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 declination. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">peak</td><td style="text-align:left">uJy / beam</td><td style="text-align:left">Component peak in F2.</td></tr>
+<tr><td style="text-align:left">flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Integrated flux density. In the component table this is one Gaussian.</td></tr>
+<tr><td style="text-align:left">fwhm_major</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed major FWHM.</td></tr>
+<tr><td style="text-align:left">fwhm_minor</td><td style="text-align:left">arcsec</td><td style="text-align:left">Observed minor FWHM.</td></tr>
+<tr><td style="text-align:left">fwhm_pa</td><td style="text-align:left">deg</td><td style="text-align:left">Observed position angle east of north.</td></tr>
+<tr><td style="text-align:left">dc_major</td><td style="text-align:left">arcsec</td><td style="text-align:left">Deconvolved major FWHM.</td></tr>
+<tr><td style="text-align:left">dc_minor</td><td style="text-align:left">arcsec</td><td style="text-align:left">Deconvolved minor FWHM.</td></tr>
+<tr><td style="text-align:left">dc_pa</td><td style="text-align:left">deg</td><td style="text-align:left">Deconvolved position angle east of north.</td></tr>
+<tr><td style="text-align:left">flux_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical component uncertainty. Component errors are correlated.</td></tr>
+<tr><td style="text-align:left">Name</td><td style="text-align:left">—</td><td style="text-align:left">Retained catalogue identifier. Use RA and DEC for positions.</td></tr>
+<tr><td style="text-align:left">entry</td><td style="text-align:left">—</td><td style="text-align:left">Unique source ID in the main table. Links the supplementary measurements.</td></tr>
+<tr><td style="text-align:left">parent</td><td style="text-align:left">—</td><td style="text-align:left">Original PyBDSF detection ID. Selection applies here.</td></tr>
+<tr><td style="text-align:left">included</td><td style="text-align:left">—</td><td style="text-align:left">Include in the compact flux sum. False for separately fitted diffuse emission.</td></tr>
+</table></div></section><br>
+<section><h2>Apertures (7 rows)</h2><div><table>
+<tr><th style="text-align:left">Column</th><th style="text-align:left">Unit</th><th style="text-align:left">Meaning</th></tr>
+<tr><td style="text-align:left">entry</td><td style="text-align:left">—</td><td style="text-align:left">Unique source ID in the main table. Links the supplementary measurements.</td></tr>
+<tr><td style="text-align:left">R</td><td style="text-align:left">arcsec</td><td style="text-align:left">Aperture radius. G1/GM use corrected checks, AP uses signed unmasked pixels.</td></tr>
+<tr><td style="text-align:left">n</td><td style="text-align:left">—</td><td style="text-align:left">Number of blank apertures.</td></tr>
+<tr><td style="text-align:left">max_offset_arcsec</td><td style="text-align:left">arcsec</td><td style="text-align:left">Search radius for blank apertures.</td></tr>
+<tr><td style="text-align:left">inner_S</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed aperture sum using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_blank_median</td><td style="text-align:left">uJy</td><td style="text-align:left">Median blank sum using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_sigma</td><td style="text-align:left">uJy</td><td style="text-align:left">Half the 84th minus 16th percentile range of blank sums using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_std</td><td style="text-align:left">uJy</td><td style="text-align:left">Standard deviation among blank sums using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_positive</td><td style="text-align:left">—</td><td style="text-align:left">Number of positive flux realisations using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_D50</td><td style="text-align:left">arcsec</td><td style="text-align:left">D50 using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_D50_p16</td><td style="text-align:left">arcsec</td><td style="text-align:left">D50 16th percentile using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_D50_p84</td><td style="text-align:left">arcsec</td><td style="text-align:left">D50 84th percentile using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_D90</td><td style="text-align:left">arcsec</td><td style="text-align:left">D90 using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_D90_p16</td><td style="text-align:left">arcsec</td><td style="text-align:left">D90 16th percentile using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">inner_D90_p84</td><td style="text-align:left">arcsec</td><td style="text-align:left">D90 84th percentile using the inner background annulus.</td></tr>
+<tr><td style="text-align:left">outer_S</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed aperture sum using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_blank_median</td><td style="text-align:left">uJy</td><td style="text-align:left">Median blank sum using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_sigma</td><td style="text-align:left">uJy</td><td style="text-align:left">Half the 84th minus 16th percentile range of blank sums using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_std</td><td style="text-align:left">uJy</td><td style="text-align:left">Standard deviation among blank sums using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_positive</td><td style="text-align:left">—</td><td style="text-align:left">Number of positive flux realisations using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_D50</td><td style="text-align:left">arcsec</td><td style="text-align:left">D50 using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_D50_p16</td><td style="text-align:left">arcsec</td><td style="text-align:left">D50 16th percentile using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_D50_p84</td><td style="text-align:left">arcsec</td><td style="text-align:left">D50 84th percentile using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_D90</td><td style="text-align:left">arcsec</td><td style="text-align:left">D90 using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_D90_p16</td><td style="text-align:left">arcsec</td><td style="text-align:left">D90 16th percentile using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">outer_D90_p84</td><td style="text-align:left">arcsec</td><td style="text-align:left">D90 84th percentile using the outer background annulus.</td></tr>
+<tr><td style="text-align:left">calibration_5pct</td><td style="text-align:left">uJy</td><td style="text-align:left">Five percent absolute calibration contribution.</td></tr>
+<tr><td style="text-align:left">blank_plus_cal</td><td style="text-align:left">uJy</td><td style="text-align:left">Blank scatter and calibration in quadrature.</td></tr>
+<tr><td style="text-align:left">sky_shift</td><td style="text-align:left">uJy</td><td style="text-align:left">Outer minus inner background choice in integrated flux units.</td></tr>
+<tr><td style="text-align:left">RA</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 right ascension. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">DEC</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 declination. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">flags</td><td style="text-align:left">—</td><td style="text-align:left">Review notes preserved from the approved catalogue.</td></tr>
+<tr><td style="text-align:left">background_sensitive</td><td style="text-align:left">—</td><td style="text-align:left">Sensitive to aperture extent and choice of background.</td></tr>
+<tr><td style="text-align:left">mask_sensitive</td><td style="text-align:left">—</td><td style="text-align:left">Neighbour mask removes part of the aperture. No interpolation.</td></tr>
+</table></div></section><br>
+<section><h2>Detections (285 rows)</h2><div><table>
+<tr><th style="text-align:left">Column</th><th style="text-align:left">Unit</th><th style="text-align:left">Meaning</th></tr>
+<tr><td style="text-align:left">parent</td><td style="text-align:left">—</td><td style="text-align:left">Original PyBDSF detection ID. Selection applies here.</td></tr>
+<tr><td style="text-align:left">Name</td><td style="text-align:left">—</td><td style="text-align:left">Retained catalogue identifier. Use RA and DEC for positions.</td></tr>
+<tr><td style="text-align:left">RA</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 right ascension. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">DEC</td><td style="text-align:left">deg</td><td style="text-align:left">J2000 declination. AP uses the aperture centre.</td></tr>
+<tr><td style="text-align:left">pb_response</td><td style="text-align:left">—</td><td style="text-align:left">Primary beam response at the detection.</td></tr>
+<tr><td style="text-align:left">snr_scaled</td><td style="text-align:left">—</td><td style="text-align:left">Fitted F2 peak divided by PB-scaled local rms.</td></tr>
+<tr><td style="text-align:left">reason</td><td style="text-align:left">—</td><td style="text-align:left">Original selection outcome. Extended only denotes direct aperture photometry.</td></tr>
+<tr><td style="text-align:left">n_gaussians</td><td style="text-align:left">—</td><td style="text-align:left">Original PyBDSF count before review.</td></tr>
+<tr><td style="text-align:left">selected</td><td style="text-align:left">—</td><td style="text-align:left">Parent passed both the PB and the strict peak S/N cut.</td></tr>
+<tr><td style="text-align:left">entries</td><td style="text-align:left">—</td><td style="text-align:left">Number of released entries for this detection.</td></tr>
+</table></div></section><br></main></html>
