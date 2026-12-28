@@ -39,8 +39,8 @@ function growth(k){
  const size=q=>num(m[q],1)+'″ ('+num(m[q+'_p16'],1)+'–'+num(m[q+'_p84'],1)+'″)';
  const note=k===25?'Diffuse region. The curve still rises at R. Treat the flux and diameters as aperture dependent.':k===171?'The mask around ID 172 removes 7.8% of the aperture. No missing flux was filled in.':'';
  return '<h3>Aperture photometry · provisional</h3><strong>'+note+'</strong><p>R = '+m.R+'″ · '+m.n+' blank apertures · '+num(m.inner_S,0)+' ± '+num(m.blank_plus_cal,0)+' µJy within R</p>'+
- '<a href="'+url+'"><img src="'+url+'" alt="Aperture, masks and flux growth to 1.5 R"></a>'+
- '<p>Black circle: adopted aperture. The blue dotted, blue dashed and orange dashed circles mark 1.25, 1.65 and 2.05 R. Hatching masks neighbours. The blue band shows the 16th–84th percentiles to R. Beyond 1.25 R (beige), the aperture overlaps the nearer background annulus.</p>'+
+ '<a href="'+url+'"><img src="'+url+'" alt="F2 image, matching aperture and mask view, and growth curve to 1.5 R"></a>'+
+ '<p>Both F2 panels show the same field with north up and east left. The black circle marks the adopted aperture. The blue dotted, blue dashed and orange dashed circles mark 1.25, 1.65 and 2.05 R. Hatching masks neighbours. The open circle and square mark D₅₀/2 and D₉₀/2 on the radius axis. The blue band shows the 16th–84th percentiles to R. Beyond 1.25 R (beige), the aperture overlaps the nearer background annulus.</p>'+
  table(['Background','Flux (µJy)','D₅₀','D₉₀'],[['1.25–1.65 R',num(m.inner_S,0),size('inner_D50'),size('inner_D90')],['1.65–2.05 R',num(m.outer_S,0),num(m.outer_D50,1)+'″',num(m.outer_D90,1)+'″']])+
  '<p>We sum signed F2 pixels about the detection centre after subtracting a 3σ-clipped median. The first annulus gives the adopted flux. Its error combines blank scatter ('+num(m.inner_sigma,1)+' µJy) and 5% calibration in quadrature. Background choice and aperture size are separate sensitivities. Observed diameters enclose 50% and 90% of that aperture flux. Parentheses give 16th–84th percentiles at fixed R.</p><a href="growth/profiles.csv">Download radial profiles</a><hr>';
 }
@@ -48,12 +48,12 @@ function overview(d){
  const k=d.Source_id,e=E.find(x=>x.Source_id===k),src='cutouts/'+k+'.png';
  const pos='Detection centre (J2000) '+num(d.RA,6)+'°, '+num(d.DEC,6)+'°';
  const title=e?'Extended emission':'Outside cuts · '+({'PB':'PB below 0.15','S/N':'Peak S/N ≤ 4.75','PB and S/N':'PB below 0.15 and peak S/N ≤ 4.75'}[d.reason]);
- let html='<h3>'+title+'</h3><p>'+pos+'</p>'+(e?growth(k)+'<h3>Peak and 3σ footprint</h3>':'')+'<a href="'+src+'"><img src="'+src+'" alt="F2 cutouts of detection '+k+'"></a><p>North up, east left. Orange ticks mark the PyBDSF peak. Pale blue-grey marks missing coverage.</p>';
+ let html='<h3>'+title+'</h3><p>'+pos+'</p>'+(e?growth(k)+'<details><summary>Diagnostic · Peak and 3σ footprint</summary>':'')+'<a href="'+src+'"><img src="'+src+'" alt="F2 cutouts of detection '+k+'"></a><p>North up, east left. Orange ticks mark the PyBDSF peak. Pale blue-grey marks missing coverage.</p>';
  if(!e)return html+'<p>This detection did not enter compact-source photometry.</p>';
  if(k===25)html+='<strong>ID 25 is diffuse. The contour isolates only a small peak. Its centre, area and flux do not represent the full region.</strong>';
  return html+'<h3>Peak-connected emission only</h3>'+
  table(['Quantity','Value'],[['PyBDSF island flux density',micro(e.PyBDSF_island_Jy)+' µJy'],['3σ centroid (J2000)',num(e.RA_deg,6)+'°, '+num(e.Dec_deg,6)+'°'],['3σ integrated flux density',micro(e.flux_3sigma_Jy)+' µJy'],['3σ area',num(e.area_arcsec2)+' arcsec²'],['Equivalent diameter',num(e.equivalent_diameter_arcsec)+'″']])+
- '<p>The orange outline encloses connected F2 pixels at or above 3 times the local PB-scaled rms around the fitted peak. The centroid is weighted by brightness. The integrated flux sums these pixels in beam units. The diameter is that of a circle of equal area.</p><p>These measurements can miss faint or disconnected structure. No background or aperture correction was applied. The original PyBDSF island sum uses a different footprint and may include nearby emission. Neither estimate is a compact-source fit.</p>';
+ '<p>The orange outline encloses connected F2 pixels at or above 3 times the local PB-scaled rms around the fitted peak. The centroid is weighted by brightness. The integrated flux sums these pixels in beam units. The diameter is that of a circle of equal area.</p><p>These measurements can miss faint or disconnected structure. No background or aperture correction was applied. The original PyBDSF island sum uses a different footprint and may include nearby emission. Neither estimate is a compact-source fit.</p></details>';
 }
 function render(){
  const q=el('#search').value.trim().toLowerCase(),f=el('#filter').value;
