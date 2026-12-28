@@ -1257,6 +1257,17 @@ def bright_separation(catalogue: Table, bright: np.ndarray) -> np.ndarray:
     return separation
 
 
+def add_resolution(table, config):
+    """Classify entries using the major-axis refit fraction, independently of flux."""
+    forced = np.isin(np.asarray(table["fit_model"], dtype=str), ["beam", "fixed beam"])
+    if config.reviewed_v3 and "parent_id" in table.colnames:
+        forced |= np.isin(table["parent_id"], config.reviewed_v3["beam_core"])
+    fraction = np.round(1.0 - np.asarray(table["fit_frac_unresolved"]), 12)
+    table["beam_constrained"] = forced
+    table["mc_resolved_fraction"] = fraction
+    table["resolution"] = np.where((fraction > .95) & ~forced, "resolved", "unresolved")
+
+
 def assemble(
     config: PhotometryStageConfig,
     catalogue: Table,
@@ -1431,6 +1442,7 @@ def assemble(
         )
         for name, values in columns.items():
             out[f"{method}_{name}"] = values
+    add_resolution(out, config)
     out.meta["CMNBEAM"] = config.target_major_arcsec
     out.meta["CALERR"] = config.calibration_fractional_error
     return out
@@ -1741,7 +1753,9 @@ def summarise(config: PhotometryStageConfig, table: Table, convolution: dict, no
         "method_a": {
             "median_chi2_red": float(np.nanmedian(table["fit_chi2_red"])),
             "failed_fits": int(np.sum(~np.asarray(table["fit_success"]))),
-            "resolved_in_95pct_of_mc": int(np.sum(np.asarray(table["fit_frac_unresolved"]) < 0.05)),
+            "resolved_in_95pct_of_mc": int(np.sum(table["resolution"] == "resolved")),
+            "unresolved": int(np.sum(table["resolution"] == "unresolved")),
+            "beam_constrained": int(np.sum(table["beam_constrained"])),
             "median_fit_over_aperture_native": float(np.nanmedian(np.asarray(table["fit_flux"]) / np.asarray(table["apn_flux"]))),
             "fit_models": {str(k): int(v) for k, v in zip(*np.unique(np.asarray(table["fit_model"]), return_counts=True))},
             "size_at_limit": int(np.sum(table["fit_size_at_limit"])),
@@ -1783,7 +1797,7 @@ def summarise(config: PhotometryStageConfig, table: Table, convolution: dict, no
         f"vs beam {noise['beam_arcsec'][0]:.2f}\" x {noise['beam_arcsec'][1]:.2f}\".",
         "",
         f"Method A: median chi2_red {a['median_chi2_red']:.2f}; failed fits {a['failed_fits']}; resolved (major axis) in >95% of "
-        f"Monte Carlo realisations: {a['resolved_in_95pct_of_mc']}; median fit / aperture flux (native) {a['median_fit_over_aperture_native']:.3f}.",
+        f"Monte Carlo realisations: {a['resolved_in_95pct_of_mc']}; unresolved: {a['unresolved']} (including {a['beam_constrained']} beam constrained); median fit / aperture flux (native) {a['median_fit_over_aperture_native']:.3f}.",
         "",
         "Fit models: " + ", ".join(f"{k} {v}" for k, v in a["fit_models"].items())
         + f"; size at its limit: {a['size_at_limit']}; single-component overrides: {a['single_component_overrides']}.",

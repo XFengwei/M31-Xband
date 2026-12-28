@@ -118,14 +118,15 @@ e['shape']='unclassified'
 g=p.set_index('Source_id')
 c=pd.DataFrame(dict(parent=g.parent_id,RA=g.RA,DEC=g.DEC,R=g.apn_radius,G=g.fit_flux*1e6,AP=g.apn_flux*1e6,
     ap_stat=g.apn_flux_err*1e6,g_stat=g.fullband_adopt_err_stat*1e6,g_total=g.fullband_adopt_err*1e6,
-    n_gauss=g.n_components,shape=np.where(g.fit_frac_unresolved<.05,'resolved major axis','resolution uncertain'),
+    n_gauss=g.n_components,shape=g.resolution,
     group_size=g.group_size,blend=g.apn_blend_fraction,limit=g.fit_size_at_limit,fit_ok=g.fit_success,
     correction=g.apn_correction,alpha=g.adopt_alpha_all_8p5_11p5,alpha_err=g.adopt_E_alpha_all_8p5_11p5))
-import json
-reviewed=json.loads((root/'results/stage_02_photometry/metadata/effective_config.json').read_text())['reviewed_v3']
-constrained=g.fit_model.isin(['beam','fixed beam']) | g.parent_id.isin(reviewed['beam_core'])
-assert (g.loc[constrained,'fit_frac_unresolved']==1).all()
-c.loc[constrained,'shape']='unresolved (beam constrained)'
+assert (g.loc[g.beam_constrained,'resolution']=='unresolved').all()
+c['beam_constrained']=g.beam_constrained.astype('boolean')
+c['mc_resolved_fraction']=g.mc_resolved_fraction
+for key in ['fwhm_major','fwhm_minor','fwhm_pa','dc_major','dc_minor','dc_pa']:
+    values=g['fit_'+key]
+    c[key]=values.where(g.resolution=='resolved') if key.startswith('dc_') else values
 assert np.allclose(c.G,g.fullband_adopt_flux*1e6)
 d=pd.concat([c,e]).sort_index()
 d.index.name='entry'

@@ -11,13 +11,13 @@ summary{cursor:pointer;color:#1c5cab;font-weight:600}details{margin:1em 0}
 <details><summary>Selection, measurements and file guide</summary>
 <p>Full-band catalogue. PyBDSF searched the uncorrected F2 image for peaks above 5σ and traced islands to 3σ. The fitted peak on the corrected image must exceed 4.75 times the local rms corrected for primary beam (PB) attenuation, with PB ≥ 0.15. Seven selected regions use direct apertures. The 101 exclusions fail one or both cuts.</p>
 <p>Detections use original PyBDSF IDs. Match detections.Source_id to photometry.parent_id and link components by Name. Each fitted entry combines its compact Gaussian components. Diffuse components are excluded. The figures show the whole fitting group, including neighbours. Component flux errors are correlated. Use the entry uncertainties for the combined flux.</p>
-<p>In the combined CSV, fluxes and errors are in µJy. Match parent to detection ID. G is the total Gaussian integral, AP the aperture estimate and G_inside the trial model inside the unmasked aperture. Use flux and error for the adopted values. The review flag marks differences above 20% relative to AP. Coordinates are in J2000 degrees, sizes in arcsec, position angles in degrees and peak brightness in Jy/beam. Gaussian photometry, component and aperture check files use Jy. Growth profiles and aperture estimates use µJy. The detailed photometry file covers Gaussian fits only. SB1–SB4 (spw1–spw4) use fixed templates at 3.4″ resolution in order of increasing frequency. Errors ending in err_stat are statistical. Total errors include calibration. The spectral index α uses Sν ∝ να. Flags mark measurements requiring care. Empty cells indicate unavailable values.</p></details>
+<p>In the combined CSV, shape gives the resolution class. The mc_resolved_fraction column gives the fraction of refits with a positive deconvolved major axis. Observed sizes are given for all fitted entries and deconvolved sizes only for resolved entries. In this file, fluxes and errors are in µJy. Match parent to detection ID. G is the total Gaussian integral, AP the aperture estimate and G_inside the trial model inside the unmasked aperture. Use flux and error for the adopted values. The review flag marks differences above 20% relative to AP. Coordinates are in J2000 degrees, sizes in arcsec, position angles in degrees and peak brightness in Jy/beam. Gaussian photometry, component and aperture check files use Jy. Growth profiles and aperture estimates use µJy. The detailed photometry file covers Gaussian fits only. SB1–SB4 (spw1–spw4) use fixed templates at 3.4″ resolution in order of increasing frequency. Errors ending in err_stat are statistical. Total errors include calibration. The spectral index α uses Sν ∝ να. Flags mark measurements requiring care. Empty cells indicate unavailable values.</p></details>
 <p><b><a href="methods/catalogue.csv">Combined catalogue · 206 entries (µJy)</a></b> · <a href="methods/comparison.png">Flux comparison</a></p>
-<details><summary>How we chose the flux density</summary><p>We use the integral of one assigned Gaussian (G1, 193 entries) or the sum of assigned components (GM, 6). For seven regions without assigned components we use the direct aperture sum (AP). These codes describe measurements. Of the 199 fitted entries, 131 are resolved along the major axis, six have their compact shape fixed to the beam and 62 have uncertain resolution. Trial Gaussian fits for AP use the same background and mask. For fitted entries the model also enters the aperture correction. The shaded interval marks agreement within 20%. The review flag is separate from the original F2 and band disagreement flags, which compare estimates using three times their errors combined in quadrature. Flags leave the adopted flux unchanged.</p><img src="methods/comparison.png" alt="Gaussian to aperture ratios by detection S/N"></details>
+<details><summary>How we chose the flux density</summary><p>We use the integral of one assigned Gaussian (G1, 193 entries) or the sum of assigned components (GM, 6). For seven regions without assigned components we use the direct aperture sum (AP). These codes describe measurements. Of the 199 fitted entries, 131 are resolved and 68 are unresolved, including six with the compact shape fixed to the beam. We require a positive deconvolved major axis in more than 95% of noise refits to call a source resolved. The seven direct apertures have no resolution classification. Trial Gaussian fits for AP use the same background and mask. For fitted entries the model also enters the aperture correction. The shaded interval marks agreement within 20%. The review flag is separate from the original F2 and band disagreement flags, which compare estimates using three times their errors combined in quadrature. Flags leave the adopted flux unchanged.</p><img src="methods/comparison.png" alt="Gaussian to aperture ratios by detection S/N"></details>
 <p>Download CSV &nbsp; <a href="detections.csv">Detections</a> · <a href="components.csv">Gaussian components</a> · <a href="photometry.csv">Gaussian photometry</a> · <a href="extended.csv">3σ footprints</a> · <a href="growth/estimates.csv">Extended photometry</a> · <a href="apertures.csv">Compact aperture checks</a></p><p>White ellipses show the restoring beam. Scale bars assume 785 kpc and give projected distances at M31. <a href="growth/growth_1p5R.pdf">All seven growth curves (PDF)</a></p>
 <article><section>
 <label>Find a detection <input id="search" type="search" placeholder="Detection ID, entry ID or name"></label>
-<select id="filter" aria-label="Selection"><option value="">All detections</option><option>G1</option><option>GM</option><option>AP</option><option value="review">Flux discrepancy</option><option value="excluded">Outside cuts</option></select>
+<select id="filter" aria-label="Selection"><option value="">All detections</option><option value="resolved">Resolved</option><option value="unresolved">Unresolved</option><option>G1</option><option>GM</option><option>AP</option><option value="review">Flux discrepancy</option><option value="excluded">Outside cuts</option></select>
 <small id="count"></small><nav></nav></section>
 <section id="view" aria-live="polite"></section></article>
 <noscript>Use the CSV links above or enable JavaScript to browse individual detections.</noscript>
@@ -33,12 +33,14 @@ function comparison(v){
  return '<p><b>'+v.method+' · '+num(v.flux)+' ± '+num(v.error)+' µJy</b> · Gaussian '+num(v.G)+' µJy · Aperture '+num(v.AP)+' µJy · G/AP '+num(v.ratio,3)+(v.review?' · <strong>Review · difference exceeds 20%</strong>':'')+'</p>';
 }
 function resolutionNote(p){
- if(p.resolution==='unresolved (beam constrained)'){
+ if(p.beam_constrained){
   const title=p.Source_id===138?'Unresolved · low S/N.':'Unresolved · beam constrained.';
   const position=p.fit_model==='fixed beam'?'We also fixed the position.':'We fitted the position and amplitude.';
-  return '<p><strong>'+title+'</strong> The compact component has the shape of the restoring beam. '+position+' The formal error assumes an unresolved source.</p>';
+  return '<p><strong>'+title+'</strong> The compact component has the shape of the restoring beam. '+position+' The formal error assumes an unresolved source. The imposed shape gives a zero intrinsic width in every refit.</p>';
  }
- return '<p>Resolution · '+(p.resolution==='resolved major axis'?'Resolved along the major axis':'Uncertain')+'</p>';
+ const resolved=p.resolution==='resolved';
+ const size=resolved?' · Deconvolved FWHM '+num(p.dc_major)+'″'+(p.dc_minor>0?' × '+num(p.dc_minor)+'″':' (major axis)'):'';
+ return '<p><strong>'+(resolved?'Resolved':'Unresolved')+'</strong> · Positive deconvolved major axis in '+num(100*p.mc_resolved_fraction,1)+'% of refits'+size+'</p>';
 }
 function detail(p){
  const ap=A.find(a=>a.Source_id===p.Source_id);
@@ -73,9 +75,10 @@ function overview(d){
 }
 function render(){
  const q=el('#search').value.trim().toLowerCase(),f=el('#filter').value;
- const data=D.filter(d=>(!f||(f==='excluded'?!d.entries:measurements(d).some(m=>f==='review'?m.review:m.method===f)))&&(!q||String(d.Source_id)===q||measurements(d).some(m=>String(m.entry)===q)||[d.Name,...entries(d).map(p=>p.Name)].some(n=>n.toLowerCase().includes(q)&&!/^[0-9]+$/.test(q))));
+ const data=D.filter(d=>(!f||(f==='excluded'?!d.entries:measurements(d).some(m=>f==='review'?m.review:m.method===f||m.shape===f)))&&(!q||String(d.Source_id)===q||measurements(d).some(m=>String(m.entry)===q)||[d.Name,...entries(d).map(p=>p.Name)].some(n=>n.toLowerCase().includes(q)&&!/^[0-9]+$/.test(q))));
  const d=data.find(x=>'#id-'+x.Source_id===location.hash)||data[0];
- el('#count').textContent=data.length+' detections';
+ const bySize=f==='resolved'||f==='unresolved';
+ el('#count').textContent=(bySize?data.flatMap(measurements).filter(m=>m.shape===f).length+' matching entries in ':'')+data.length+' detections';
  el('nav').innerHTML=data.map(x=>'<a class="'+(x===d?'active':'')+'" href="#id-'+x.Source_id+'">ID '+x.Source_id+' · '+label(x)+'<br><small>'+x.Name+'</small></a>').join('');
  if(!d){el('#view').textContent='No match. Change the ID or selection.';return}
  const ps=entries(d),groups=[...new Set(ps.map(p=>p.group_id))];
