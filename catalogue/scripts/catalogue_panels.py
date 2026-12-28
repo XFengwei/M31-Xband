@@ -7,6 +7,7 @@ from astropy.io import fits
 from astropy.wcs import WCS
 import matplotlib
 matplotlib.use('Agg')
+from matplotlib.ticker import MaxNLocator, NullLocator
 from matplotlib import pyplot as plt, colors
 from m31_pipeline import crowded as cr
 
@@ -193,16 +194,52 @@ def compact_checks(p,pdf,out):
         norm=np.sum(t*flux/stat**2)/np.sum((t/stat)**2)
         assert np.isclose(np.sum(((flux-norm*t)/stat)**2)/(len(t)-2),
                           row.adopt_chi2red_alpha_all_8p5_11p5,atol=1e-6)
-        grid=np.linspace(nu[use].min(),nu[use].max(),100)
-        b.plot(grid,norm*(grid/10)**alpha,color=BLUE,lw=1.6,zorder=1)
+        b.set_xscale('log')
+        b.set_yscale('log')
+        grid=nu[use][[0,-1]]
+        line=norm*(grid/10)**alpha
+        assert np.all(line>0)
+        b.plot(grid,line,color=BLUE,lw=1.6,zorder=1)
         fig.text(.79,.92,f'α = {alpha:.2f} ± {err:.2f}',ha='center',color='#08264d',fontsize=14)
+        series=[]
+        signed=[]
+        limits=list(line)
         for key,label,c,marker,offset in [('adopt','Adopted',BLUE,'o',0),('ap','Aperture',ACCENT,'s',-.10),('bdsf','PyBDSF','#526679','^',.10)]:
             s,e=[np.array([row[f'{k}_{key}_{v}'] for k in bands])*1e6 for v in ('flux','err')]
-            if np.isfinite(s).any():
-                b.errorbar(nu+offset,s,yerr=e,fmt=marker,ms=5.5,mfc=c if key=='adopt' else 'white',
-                           color=c,capsize=3,lw=1.2,label=label)
-        b.set(xlim=(8.1,11.9),xticks=nu,xticklabels=[f'{v:.2f}' for v in nu],
+            for i in np.flatnonzero(s<=0):
+                signed.append(f'{label} SB{i+1}   {s[i]:.1f} ± {e[i]:.1f}')
+            ok=np.isfinite(s)&(s>0)
+            if ok.any():
+                x,z,u=nu[ok]+offset,s[ok],e[ok]
+                assert np.isfinite(u).all()
+                limits.extend(z+u)
+                limits.extend(np.where(z>u,z-u,z*.6))
+                series.append((x,z,u,label,c,marker))
+        low,high=min(limits),max(limits)
+        margin=max(1.04,(high/low)**.085)
+        low,high=low/margin,high*margin
+        for x,z,u,label,c,marker in series:
+            b.errorbar(x,z,yerr=[np.minimum(u,z-low),u],fmt=marker,ms=5.5,mfc=c if label=='Adopted' else 'white',
+                       color=c,capsize=0,lw=1.2,label=label)
+            cross=z<=u
+            b.plot(x[cross],np.full(cross.sum(),low),'v',ms=5,color=c,clip_on=False)
+        if signed:
+            fig.set_size_inches(10,4.65)
+            fig.subplots_adjust(bottom=.24,top=.735)
+            fig.text(.5,.038,'Nonpositive fluxes (µJy)     ' + '     ·     '.join(signed),
+                     ha='center',fontsize=9,color='#344d64')
+        b.set(xlim=(8.1,11.9),ylim=(low,high),xticks=nu,xticklabels=[f'{v:.2f}' for v in nu],
               xlabel='Frequency (GHz)',ylabel='Flux density (µJy)')
+        ticks=np.array([k*10.**j for j in range(-6,7) for k in (1,1.5,2,3,4,5,6,8)])
+        ticks=ticks[(ticks>low)&(ticks<high)]
+        if len(ticks)<3:
+            ticks=MaxNLocator(nbins=5).tick_values(low,high)
+            ticks=ticks[(ticks>low)&(ticks<high)]
+        if len(ticks)>6:
+            ticks=ticks[np.round(np.linspace(0,len(ticks)-1,6)).astype(int)]
+        b.set_yticks(ticks,labels=[f'{v:.4g}' for v in ticks])
+        for axis in (b.xaxis,b.yaxis):
+            axis.set_minor_locator(NullLocator())
         b.legend(loc='lower center',bbox_to_anchor=(.5,1.025),ncol=3,frameon=False,fontsize=10,
                  handlelength=1,columnspacing=1.2,handletextpad=.5)
         fig.savefig(folder/f'{row.Source_id}.png',dpi=150)
