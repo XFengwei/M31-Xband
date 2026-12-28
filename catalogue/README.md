@@ -22,11 +22,11 @@ Generated files stay under the Git-ignored `catalogue/results/`.
 
 [Review the sample](results/stage_01_detection/figures/cutouts/selection_review.html) · [Results guide](results/README.md) · [Methods](docs/catalogue_methods.md)
 
-Detect at 5σ/3σ. Apply PB ≥ 0.15 and PB-scaled fitted parent S/N > 4.75. Set aside extended-only parents. No visual additions, component threshold or edge veto. The v3 sample contains 177 parents. Stage 02 measured 199 entries.
+Detect at 5σ/3σ. Apply PB ≥ 0.15 and PB-scaled fitted parent S/N > 4.75. Route seven regions to direct aperture photometry. No visual additions, component threshold or edge veto. Stage 02 measured 199 entries from the other 177 parents.
 
 The saved detection is complete. The standalone scripts/selection_gallery.py refreshes the parent tables and webpage from those raw FITS lists and F2 images after checking provenance. It uses the production selector. Stage 03 shares the same numerical rule. Historical 3σ/2σ, alternative peaks and half-band checks never feed selection.
 
-Stage 02 uses native Gaussian and forced sub-band template fluxes. See the methods for calibration terms. Injections and science classification are deferred. Obtain approval before running any stage.
+Stage 02 uses native Gaussian and forced sub-band template fluxes. See the methods for calibration terms. Completeness refers to detection before decomposition. Obtain approval before running any stage.
 
 ## Supervised run
 
@@ -73,6 +73,7 @@ repository. Keep Python assertions enabled for the snapshot checks.
 
 ```sh
 site=$(mktemp -d)
+python scripts/compare_photometry.py
 python scripts/build_catalogue_site.py "$site"
 python -m http.server 8000 --bind 127.0.0.1 --directory "$site"
 ```
@@ -81,3 +82,5 @@ Open [the preview](http://127.0.0.1:8000/). Check detection 190 for a group
 fit and detection 25 for extended photometry. This snapshot expects 285
 detections, 199 compact entries in 168 groups and seven extended sources.
 Publishing the output to `gh-pages` is a separate step.
+
+The combined table in results/methods/catalogue.csv joins 184 selected detections to 206 entries by parent. Adopt a successful reviewed fit with positive flux and uncertainty (G1 for one Gaussian, GM for a sum). For the seven regions without assigned components use signed aperture sums (AP). The build stops on unexpected missing fits. G and AP are in µJy, R and diameters in arcsec. G_inside integrates the trial model over the unmasked aperture. The review flag marks |G/AP − 1| > 0.20. Keep the original quality flags. This comparison needs the saved Stage 02 results, extended measurements and native F2 image.

@@ -1,6 +1,6 @@
 """Build the public snapshot from saved results into a dedicated output directory."""
 from pathlib import Path
-import sys, json
+import sys, json, shutil
 import pandas as pd
 import numpy as np
 from astropy.table import Table
@@ -38,15 +38,20 @@ compact_checks(p,fig/'qa_groups_cb3p4as.pdf',out)
 group_views(stage,p,parts,out)
 p=p[cols].copy()
 p['flags']=q['flags'].fillna('').values
+methods=pd.read_csv(results/'methods/catalogue.csv')
+assert len(methods)==206 and set(methods.parent)==set(d.loc[d.entries.gt(0)|(d.reason=='extended only'),'Source_id'])
+shutil.copytree(results/'methods',out/'methods',dirs_exist_ok=True)
+extended_input=d.copy()
+d['entries']=d.Source_id.map(methods.parent.value_counts()).fillna(0).astype(int)
 for name,t in [('detections',d),('photometry',p),('components',parts.drop(columns='Source_index'))]:
     t.to_csv(out/(name+'.csv'),index=False)
 def rows(t):
     return json.loads(t.to_json(orient='records',double_precision=15))
 from catalogue_cutouts import cutouts
-extended=cutouts(results,d,out)
+extended=cutouts(results,extended_input,out)
 from catalogue_panels import growth_views
 est=growth_views(results,out)
-data=json.dumps([rows(d),rows(p),rows(parts),rows(extended),rows(est),rows(checks)],allow_nan=False).replace('<','\\u003c')
+data=json.dumps([rows(d),rows(p),rows(parts),rows(extended),rows(est),rows(checks),rows(methods)],allow_nan=False).replace('<','\\u003c')
 for word in ['file://','/Users/','/private/','/tmp/','@','https://','../']:
     assert word not in data
 from catalogue_panels import render
