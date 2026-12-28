@@ -121,9 +121,11 @@ c=pd.DataFrame(dict(parent=g.parent_id,RA=g.RA,DEC=g.DEC,R=g.apn_radius,G=g.fit_
     n_gauss=g.n_components,shape=np.where(g.fit_frac_unresolved<.05,'resolved major axis','resolution uncertain'),
     group_size=g.group_size,blend=g.apn_blend_fraction,limit=g.fit_size_at_limit,fit_ok=g.fit_success,
     correction=g.apn_correction,alpha=g.adopt_alpha_all_8p5_11p5,alpha_err=g.adopt_E_alpha_all_8p5_11p5))
-if g.loc[138,'fit_model']=='beam':
-    assert g.loc[138,'fit_frac_unresolved']==1
-    c.loc[138,'shape']='unresolved (beam constrained)'
+import json
+reviewed=json.loads((root/'results/stage_02_photometry/metadata/effective_config.json').read_text())['reviewed_v3']
+constrained=g.fit_model.isin(['beam','fixed beam']) | g.parent_id.isin(reviewed['beam_core'])
+assert (g.loc[constrained,'fit_frac_unresolved']==1).all()
+c.loc[constrained,'shape']='unresolved (beam constrained)'
 assert np.allclose(c.G,g.fullband_adopt_flux*1e6)
 d=pd.concat([c,e]).sort_index()
 d.index.name='entry'

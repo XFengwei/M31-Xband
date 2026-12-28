@@ -1015,6 +1015,9 @@ def summarise_method_a(catalogue: Table, groups: np.ndarray, jobs: list[cr.Group
             idx = [k for k, c in enumerate(comps_final) if c.source == m and roles[k] != "diffuse"]
             idx_diffuse = [k for k, c in enumerate(comps_final) if c.source == m and roles[k] == "diffuse"]
 
+            # Both flags impose the native beam. Only fixed_geometry also fixes position.
+            beam_indices = {k for k in idx if comps_final[k].beam_shape or comps_final[k].fixed_geometry}
+
             def quantities(theta):
                 comps = []
                 for k in idx:
@@ -1024,7 +1027,7 @@ def summarise_method_a(catalogue: Table, groups: np.ndarray, jobs: list[cr.Group
                 e, n, cov = source_shape(comps)
                 fmaj, fmin, fpa = cr.shape(cov)
                 dmaj, dmin, dpa, rmaj, rmin = cr.deconvolve(cov, beam)
-                if len(idx) == 1 and comps_final[idx[0]].beam_shape and catalogue["Source_id"][m] == 138:
+                if len(idx) == 1 and beam_indices:
                     # The imposed beam has zero intrinsic size, even at roundoff.
                     dmaj = dmin = 0.
                     dpa = np.nan
@@ -1045,7 +1048,7 @@ def summarise_method_a(catalogue: Table, groups: np.ndarray, jobs: list[cr.Group
                 peak, e, n, major, minor, pa = res.params[6 * k : 6 * k + 6]
                 cov = cr.covariance(major, minor, pa)
                 q = cr.component_quantities(res.params[6 * k : 6 * k + 6], beam)
-                if comps_final[k].beam_shape and catalogue["Source_id"][m] == 138:
+                if k in beam_indices:
                     q.update(dc_major=0., dc_minor=0., dc_pa=np.nan)
                 templates.append((coord_of(job, native, e, n), cr.intrinsic_covariance(cov, beam), q["flux"]))
                 comp_rows.append({

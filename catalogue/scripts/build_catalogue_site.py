@@ -39,6 +39,8 @@ group_views(stage,p,parts,out)
 p=p[cols].copy()
 p['flags']=q['flags'].fillna('').values
 methods=pd.read_csv(results/'methods/catalogue.csv')
+p['resolution']=p.Source_id.map(methods.set_index('entry')['shape'])
+assert p.resolution.notna().all()
 assert len(methods)==206 and set(methods.parent)==set(d.loc[d.entries.gt(0)|(d.reason=='extended only'),'Source_id'])
 shutil.copytree(results/'methods',out/'methods',dirs_exist_ok=True)
 extended_input=d.copy()
