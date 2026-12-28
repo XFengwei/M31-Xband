@@ -1,6 +1,18 @@
-# M31-Xband
+# M31 X-band Survey
 
-The M31 JVLA survey: the X-band mosaic.
+JVLA X-band imaging and radio source catalogue of the southern disk of M31.
+
+[![Interactive source catalogue — View online](https://img.shields.io/badge/Interactive_Source_Catalogue-View_online-1c5cab?style=for-the-badge)](https://xfengwei.github.io/M31-Xband/)
+
+Explore 199 compact sources and seven extended sources. Inspect individual images,
+Gaussian decompositions and radio spectra for compact sources, and aperture
+measurements and growth curves for extended sources.
+
+| Resource | Description |
+|---|---|
+| [Data reduction](#imaging-pipeline-of-the-x-band-mosaic-vla-25a-196) | Imaging and self-calibration |
+| [Source catalogue pipeline](https://github.com/XFengwei/M31-Xband/tree/catalogue/catalogue) | Source extraction, photometry and completeness |
+| [Interactive catalogue](https://xfengwei.github.io/M31-Xband/) | Source images and measurements |
 
 ## Imaging pipeline of the X-band mosaic (VLA 25A-196)
 
