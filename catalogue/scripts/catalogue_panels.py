@@ -231,11 +231,11 @@ def group_views(stage,p,parts,out):
         blocks=page.split(b'0.1215686275')[0].split(b're W n')
         circles=[]
         for block in blocks:
-            if b'1 0.4980392157 0.0549019608 RG' in block[:120]:
+            if b'1 0.4980392157 0.0549019608 RG' in b' '.join(block[:120].split()):
                 pts=np.array([[float(v) for v in line.split()[-3:-1]] for line in block.splitlines() if line.endswith((b' m',b' c'))][:9])
                 circles.append([*pts[[0,4]].mean(axis=0),(pts[4,1]-pts[0,1])/2])
         circles=np.array(circles).reshape(len(rows),3,3)
-        idx=max(k for k,b in enumerate(blocks) if b'0.6 g 1 j 0 G' in b[:100])
+        idx=max(k for k,b in enumerate(blocks) if b'0.6 g 1 j 0 G' in b' '.join(b[:100].split()))
         x,y,width,height=map(float,blocks[idx-1].split()[-4:])
         scale=circles[0,0,2]/rows.apn_radius.iloc[0]
         assert np.allclose(circles[:,:,2]/scale,rows.apn_radius.to_numpy()[:,None]*[1,1.4,2.2],atol=1e-5)

@@ -900,7 +900,9 @@ def prepare_method_a(
                 e, n = native.offsets(cut, SkyCoord(*position, unit="deg"))
                 components.append(cr.ComponentGuess(m, float(catalogue["Peak_flux"][m]), float(e[0]),
                     float(n[0]), *cr.shape(native.beam_cov), beam_shape=not resolved, intrinsic_limit=2.5 if resolved else None))
-                bounds.append(.5 if parent == 133 else .75)
+                # ID 138 retains the free centroid range of the reviewed beam fit.
+                limit = fit.centroid_bound_fwhm_fraction * beam_major if parent == 138 else .75
+                bounds.append(.5 if parent == 133 else limit)
                 max_sizes.append(beam_major + 2.5)
                 if key in review["diffuse"]:
                     ra, dec, a, b, pa = review["diffuse"][key]
@@ -1022,6 +1024,11 @@ def summarise_method_a(catalogue: Table, groups: np.ndarray, jobs: list[cr.Group
                 e, n, cov = source_shape(comps)
                 fmaj, fmin, fpa = cr.shape(cov)
                 dmaj, dmin, dpa, rmaj, rmin = cr.deconvolve(cov, beam)
+                if len(idx) == 1 and comps_final[idx[0]].beam_shape and catalogue["Source_id"][m] == 138:
+                    # The imposed beam has zero intrinsic size, even at roundoff.
+                    dmaj = dmin = 0.
+                    dpa = np.nan
+                    rmaj = rmin = False
                 return {"peak": max(theta[6*k] for k in idx), "flux": flux, "e": e, "n": n, "fwhm_major": fmaj, "fwhm_minor": fmin, "fwhm_pa": fpa,
                         "dc_major": dmaj, "dc_minor": dmin, "dc_pa": dpa, "dc_theta": math.sqrt(dmaj * dmin),
                         "resolved_major": float(rmaj), "resolved_minor": float(rmin), "cov": cov}
@@ -1038,6 +1045,8 @@ def summarise_method_a(catalogue: Table, groups: np.ndarray, jobs: list[cr.Group
                 peak, e, n, major, minor, pa = res.params[6 * k : 6 * k + 6]
                 cov = cr.covariance(major, minor, pa)
                 q = cr.component_quantities(res.params[6 * k : 6 * k + 6], beam)
+                if comps_final[k].beam_shape and catalogue["Source_id"][m] == 138:
+                    q.update(dc_major=0., dc_minor=0., dc_pa=np.nan)
                 templates.append((coord_of(job, native, e, n), cr.intrinsic_covariance(cov, beam), q["flux"]))
                 comp_rows.append({
                     "Source_index": m, "group": job.group, "component": k, "role": roles[k],

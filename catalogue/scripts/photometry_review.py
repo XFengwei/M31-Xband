@@ -62,6 +62,8 @@ for r in table:
     if r['fit_chi2_red']>2: flags.append('Group residual')
     if r['fullband_adopt_flux']<=3*r['fullband_adopt_err_stat']: flags.append('Weak flux')
     if r['fullband_disagree']: flags.append('F2 disagreement')
+    if r['Source_id']==138 and r['fit_model']=='beam':
+        flags.append('Low S/N (review)')
     priority=bool(flags)
     if any(r[b+'_disagree'] for b in labels[1:]): flags.append('Band disagreement')
     if r['adopt_n_valid_subbands']<4: flags.append('Incomplete')
