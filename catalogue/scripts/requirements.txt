@@ -6,3 +6,5 @@ photutils
 radio-beam
 bdsf==1.14.1
 markdown
+pandas
+Pillow

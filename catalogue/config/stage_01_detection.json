@@ -62,122 +62,256 @@
     "atrous_do": true
   },
   "catalog_selection": {
-    "peak_snr_min": 5.0,
+    "peak_snr_min": 4.75,
     "match_radius_arcsec": 1.0,
-    "max_edge_fraction": 0.35,
     "edge_radius_beams": 2.0,
-    "_comment": "visual_additions: PyBDSF detections below the S/N cut kept after inspecting the Stage 01 gallery panels, matched by position; reviewed_for lists the image versions checked by eye (other versions: see pipeline.decision_policy). visual_rejections records detections that were considered and rejected (not used by the code). Sources with more than max_edge_fraction of a circle of radius max(FWHM, edge_radius_beams beams) outside the mosaic are not catalogued.",
-    "visual_additions": [
+    "_comment": "PB-scaled fitted parent peak. No visual additions or edge veto. Match v3 extended-only decisions by sky position.",
+    "min_primary_beam": 0.15,
+    "extended_only": [
+      {"pybdsf_source_id": 171, "ra_deg": 10.262224290897096, "dec_deg": 41.074470750467505, "reviewed_for": ["v3"], "note": "One extended region. Keep nearby emission separate."},
       {
-        "pybdsf_source_id": 2,
-        "ra_deg": 10.851649,
-        "dec_deg": 41.133638,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "pybdsf_source_id": 21,
+        "ra_deg": 10.697064374694568,
+        "dec_deg": 41.022474834865356,
         "reviewed_for": [
-          "v2"
+          "v3"
         ]
       },
       {
-        "pybdsf_source_id": 8,
-        "ra_deg": 10.789921,
-        "dec_deg": 41.074218,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "pybdsf_source_id": 25,
+        "ra_deg": 10.690782489045718,
+        "dec_deg": 41.2723985339855,
         "reviewed_for": [
-          "v2"
+          "v3"
         ]
       },
       {
-        "pybdsf_source_id": 39,
-        "ra_deg": 10.667617,
-        "dec_deg": 41.312447,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "pybdsf_source_id": 34,
+        "ra_deg": 10.667454018325245,
+        "dec_deg": 41.26448356184243,
         "reviewed_for": [
-          "v2"
+          "v3"
         ]
       },
       {
-        "pybdsf_source_id": 42,
-        "ra_deg": 10.639108,
-        "dec_deg": 41.190797,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "pybdsf_source_id": 61,
+        "ra_deg": 10.560797258516706,
+        "dec_deg": 40.86754061516734,
         "reviewed_for": [
-          "v2"
-        ]
-      },
-      {
-        "pybdsf_source_id": 46,
-        "ra_deg": 10.617217,
-        "dec_deg": 40.949583,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
-        "reviewed_for": [
-          "v2"
-        ]
-      },
-      {
-        "pybdsf_source_id": 60,
-        "ra_deg": 10.566694,
-        "dec_deg": 41.123331,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
-        "reviewed_for": [
-          "v2"
-        ]
-      },
-      {
-        "pybdsf_source_id": 62,
-        "ra_deg": 10.560901,
-        "dec_deg": 40.867662,
-        "note": "Visually confirmed by F. Xu (2026-11-03); three PyBDSF Gaussians within 5 arcsec along N-S at S/N ~4 each; one faint elongated source, fitted as a single Gaussian",
-        "reviewed_for": [
-          "v2"
-        ]
-      },
-      {
-        "pybdsf_source_id": 72,
-        "ra_deg": 10.540779,
-        "dec_deg": 41.403507,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
-        "reviewed_for": [
-          "v2"
+          "v3"
         ]
       },
       {
         "pybdsf_source_id": 91,
-        "ra_deg": 10.512428,
-        "dec_deg": 41.375621,
-        "note": "Visually confirmed by F. Xu (2026-11-03); two PyBDSF Gaussians",
+        "ra_deg": 10.47751546509316,
+        "dec_deg": 40.78733764766189,
         "reviewed_for": [
-          "v2"
+          "v3"
         ]
       },
       {
-        "pybdsf_source_id": 107,
-        "ra_deg": 10.440059,
-        "dec_deg": 40.787918,
-        "note": "Visually confirmed by F. Xu (2026-11-03)",
+        "pybdsf_source_id": 127,
+        "ra_deg": 10.37759844474501,
+        "dec_deg": 40.84945861017457,
         "reviewed_for": [
-          "v2"
+          "v3"
         ]
       },
       {
-        "pybdsf_source_id": 187,
-        "ra_deg": 10.790827,
-        "dec_deg": 41.29006,
-        "note": "Visually confirmed by F. Xu (2026-11-03); near the mosaic edge (PB 0.22)",
+        "pybdsf_source_id": 167,
+        "ra_deg": 10.280272856333811,
+        "dec_deg": 41.07117178486502,
         "reviewed_for": [
-          "v2"
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 218,
+        "ra_deg": 10.601184863629873,
+        "dec_deg": 40.840287509558095,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 232,
+        "ra_deg": 10.43224075720175,
+        "dec_deg": 41.14486779711149,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 248,
+        "ra_deg": 10.234503078449432,
+        "dec_deg": 41.052407951705604,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 249,
+        "ra_deg": 10.21861415423493,
+        "dec_deg": 40.71582627240547,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 263,
+        "ra_deg": 10.135339023746528,
+        "dec_deg": 40.80034338248087,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 275,
+        "ra_deg": 10.602091610961267,
+        "dec_deg": 41.29162327511618,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 276,
+        "ra_deg": 10.785750218505576,
+        "dec_deg": 41.084707352343926,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 277,
+        "ra_deg": 10.645858481690171,
+        "dec_deg": 41.355352662985,
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "pybdsf_source_id": 281,
+        "ra_deg": 10.832957201821563,
+        "dec_deg": 41.10375464513226,
+        "reviewed_for": [
+          "v3"
         ]
       }
     ],
-    "visual_rejections": [
-      {
-        "pybdsf_source_id": 167,
-        "ra_deg": 10.259374,
-        "dec_deg": 41.075338,
-        "reviewed_for": [
-          "v2"
-        ],
-        "note": "Added on 2026-11-03, removed on 2026-11-04 after the Stage 02 QA: suspicious elongated feature next to a brighter source (F. Xu)."
-      }
-    ]
+    "historical_v2": {
+      "visual_additions": [
+        {
+          "pybdsf_source_id": 2,
+          "ra_deg": 10.851649,
+          "dec_deg": 41.133638,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 8,
+          "ra_deg": 10.789921,
+          "dec_deg": 41.074218,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 39,
+          "ra_deg": 10.667617,
+          "dec_deg": 41.312447,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 42,
+          "ra_deg": 10.639108,
+          "dec_deg": 41.190797,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 46,
+          "ra_deg": 10.617217,
+          "dec_deg": 40.949583,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 60,
+          "ra_deg": 10.566694,
+          "dec_deg": 41.123331,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 62,
+          "ra_deg": 10.560901,
+          "dec_deg": 40.867662,
+          "note": "Visually confirmed by F. Xu (2026-11-03); three PyBDSF Gaussians within 5 arcsec along N-S at S/N ~4 each; one faint elongated source, fitted as a single Gaussian",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 72,
+          "ra_deg": 10.540779,
+          "dec_deg": 41.403507,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 91,
+          "ra_deg": 10.512428,
+          "dec_deg": 41.375621,
+          "note": "Visually confirmed by F. Xu (2026-11-03); two PyBDSF Gaussians",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 107,
+          "ra_deg": 10.440059,
+          "dec_deg": 40.787918,
+          "note": "Visually confirmed by F. Xu (2026-11-03)",
+          "reviewed_for": [
+            "v2"
+          ]
+        },
+        {
+          "pybdsf_source_id": 187,
+          "ra_deg": 10.790827,
+          "dec_deg": 41.29006,
+          "note": "Visually confirmed by F. Xu (2026-11-03); near the mosaic edge (PB 0.22)",
+          "reviewed_for": [
+            "v2"
+          ]
+        }
+      ],
+      "visual_rejections": [
+        {
+          "pybdsf_source_id": 167,
+          "ra_deg": 10.259374,
+          "dec_deg": 41.075338,
+          "reviewed_for": [
+            "v2"
+          ],
+          "note": "Added on 2026-11-03, removed on 2026-11-04 after the Stage 02 QA: suspicious elongated feature next to a brighter source (F. Xu)."
+        }
+      ],
+      "max_edge_fraction": 0.35
+    }
   }
 }

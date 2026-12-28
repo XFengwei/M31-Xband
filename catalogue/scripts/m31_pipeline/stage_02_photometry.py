@@ -18,8 +18,8 @@ For every Stage 01 catalogue source this stage measures
       the template models of the other group members;
     - ``bdsf``: PyBDSF on each band with islands from the common-beam
       full-band image, matched by position;
-  and an adopted value per band: the midpoint of the methods' range, with an
-  uncertainty that combines the median statistical error and half the range.
+  Native Gaussian flux is primary at full band. Signed template amplitudes
+  are primary in sub-bands. Other measurements are quality checks.
 
 Groups: sources closer than ``group_separation_beams`` common beams, or inside
 each other's background annulus, are always measured together. Every other
@@ -37,7 +37,6 @@ import json
 import math
 import multiprocessing
 from pathlib import Path
-import shutil
 from typing import Any
 import warnings
 
@@ -124,6 +123,8 @@ class SourceOverride:
     source_class: str  # "compact" or "extended"
     note: str
     components: tuple = ()  # explicit (ra_deg, dec_deg) starting positions, replacing PyBDSF's Gaussians
+    fixed_beam_peak: tuple = ()
+    combine_components: bool = False
     reviewed_for: tuple = ()  # image versions on which the choice was checked by eye
 
 
@@ -165,6 +166,7 @@ class PhotometryStageConfig:
     injection_test: dict
     workers: int
     source_path: Path
+    reviewed_v3: dict | None = None
     overrides: tuple[SourceOverride, ...] = ()
     override_match_radius_arcsec: float = 1.0
     extended: ExtendedConfig = ExtendedConfig(3.0, 3.0, 30.0)
@@ -196,6 +198,7 @@ class PhotometryStageConfig:
             "source_overrides": [asdict(o) for o in self.overrides],
             "override_match_radius_arcsec": self.override_match_radius_arcsec,
             "extended": asdict(self.extended),
+            "reviewed_v3": self.reviewed_v3,
             "split_multi_component": self.split_multi_component,
             "split_component_match_arcsec": self.split_component_match_arcsec,
         }
@@ -298,6 +301,7 @@ def load_photometry_config(path: Path, *, project_root: Path, results_dir: Path 
         source_path=path,
         overrides=tuple(_override(item, k) for k, item in enumerate(values.get("source_overrides", {}).get("sources", []))),
         override_match_radius_arcsec=float(values.get("source_overrides", {}).get("match_radius_arcsec", 1.0)),
+        reviewed_v3=values.get("reviewed_v3") if base.image_version == "v3" else None,
         split_multi_component=bool(values.get("split_multi_component", {}).get("enabled", False)),
         split_component_match_arcsec=float(values.get("split_multi_component", {}).get("component_match_arcsec", 1.5)),
         extended=ExtendedConfig(
@@ -336,13 +340,23 @@ def _override(item: dict, k: int) -> SourceOverride:
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"{name}.components[{j}] needs ra_deg and dec_deg") from exc
     single_component = bool(item.get("single_component", False))
+    combine_components = item.get("combine_components", False)
+    if not isinstance(combine_components, bool):
+        raise ValueError(f"{name}.combine_components must be a boolean")
+    if combine_components and (single_component or components):
+        raise ValueError(f"{name}: combine_components requires the original PyBDSF Gaussians")
     if single_component and components:
         raise ValueError(f"{name}: give either single_component or components, not both")
+    fixed = tuple(map(float, item.get("fixed_beam_peak", ())))
+    if fixed and (len(fixed) != 2 or not single_component or source_class != "compact"):
+        raise ValueError(f"{name}: fixed_beam_peak needs a single compact source and RA, Dec")
     return SourceOverride(
+        fixed_beam_peak=fixed,
         name=str(item.get("name", "")),
         ra_deg=ra,
         dec_deg=dec,
         single_component=single_component,
+        combine_components=combine_components,
         source_class=source_class,
         note=str(item.get("note", "")),
         components=tuple(components),
@@ -391,17 +405,19 @@ def override_components(catalogue: Table, config: "PhotometryStageConfig") -> di
     return {k: o.components for o, k, _ in match_overrides(catalogue, config) if k is not None and o.components}
 
 
-def apply_overrides(catalogue: Table, config: "PhotometryStageConfig") -> tuple[np.ndarray, np.ndarray]:
-    """Per-source ``single_component`` flags and classes from the overrides."""
+def apply_overrides(catalogue: Table, config: "PhotometryStageConfig") -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Per-source single-fit flags, classes and combined-entry flags."""
+    combine = np.zeros(len(catalogue), dtype=bool)
     single = np.zeros(len(catalogue), dtype=bool)
     source_class = np.full(len(catalogue), "compact", dtype="<U8")
     for override, k, _ in match_overrides(catalogue, config):
         if k is None:
             continue
         single[k] |= override.single_component
+        combine[k] |= override.combine_components
         if override.source_class == "extended":
             source_class[k] = "extended"
-    return single, source_class
+    return single, source_class, combine
 
 
 def split_multi_component(
@@ -421,12 +437,21 @@ def split_multi_component(
 
     A source is split when it would be fitted with several Gaussians: several
     PyBDSF Gaussians, or components given by eye in an override, and neither
-    ``single_component`` nor class ``extended``.  A given component takes the
-    flux and S/N of the PyBDSF Gaussian within ``split_component_match_arcsec``;
-    without one, its peak pixel and the local rms.
+    ``single_component``, ``combine_components`` nor class ``extended``.  A given component takes the
+    flux of the PyBDSF Gaussian within ``split_component_match_arcsec``;
+    without one, its peak pixel. Child ratios use the parent PB-scaled rms.
     """
-    single, source_class = apply_overrides(catalogue, config)
+    single, source_class, combine = apply_overrides(catalogue, config)
     positions = override_components(catalogue, config)
+    fixed = {k:o.fixed_beam_peak for o,k,_ in match_overrides(catalogue, config)
+             if k is not None and o.fixed_beam_peak}
+    catalogue = catalogue.copy()
+    if fixed:
+        catalogue["fixed_beam"] = False
+        for k,(ra,dec) in fixed.items():
+            catalogue["RA"][k], catalogue["DEC"][k] = ra,dec
+            catalogue["fixed_beam"][k] = True
+    catalogue["parent_id"] = catalogue["Source_id"]
     columns = list(catalogue.colnames)
     if not config.split_multi_component:
         out = catalogue.copy()
@@ -454,7 +479,7 @@ def split_multi_component(
                 d = coord.separation(gaul_coords[gaul_ids == row["Source_id"]]).arcsec if len(own) else np.array([])
                 k = int(np.argmin(d)) if d.size else -1
                 components.append((coord, own[k] if k >= 0 and d[k] <= config.split_component_match_arcsec else None))
-        elif not single[m] and source_class[m] != "extended" and len(own) >= 2:
+        elif not single[m] and not combine[m] and source_class[m] != "extended" and len(own) >= 2:
             components = [(SkyCoord(g["RA"], g["DEC"], unit="deg"), g) for g in own]
         if components is None:
             rows.append({**base, "cluster_id": m, "cluster_name": str(row["Name"]), "n_in_cluster": 1})
@@ -470,14 +495,14 @@ def split_multi_component(
                 peak, e_peak = float(g["Peak_flux"]), float(g["E_Peak_flux"])
                 child.update(Peak_flux=peak, E_Peak_flux=e_peak, Total_flux=float(g["Total_flux"]), E_Total_flux=float(g["E_Total_flux"]),
                              Maj=float(g["Maj"]) * 3600, Min=float(g["Min"]) * 3600, PA=float(g["PA"]),
-                             DC_Maj=float(g["DC_Maj"]) * 3600, DC_Min=float(g["DC_Min"]) * 3600, snr_peak=peak / e_peak)
+                             DC_Maj=float(g["DC_Maj"]) * 3600, DC_Min=float(g["DC_Min"]) * 3600, snr_peak=peak / base["scaled_rms"])
                 maj_deg, min_deg, pa = float(g["Maj"]), float(g["Min"]), float(g["PA"])
             else:
                 x, y = native.pixel(coord)
                 yi, xi = int(round(float(y))), int(round(float(x)))
                 peak, rms = float(native.data[yi, xi]), float(native.rms[yi, xi])
                 child.update(Peak_flux=peak, E_Peak_flux=rms, Total_flux=np.nan, E_Total_flux=np.nan,
-                             Maj=bmaj, Min=bmin, PA=bpa, DC_Maj=0.0, DC_Min=0.0, snr_peak=peak / rms)
+                             Maj=bmaj, Min=bmin, PA=bpa, DC_Maj=0.0, DC_Min=0.0, snr_peak=peak / base["scaled_rms"])
                 maj_deg, min_deg, pa = bmaj / 3600, bmin / 3600, bpa
             for column in ("E_RA", "E_DEC", "E_Maj", "E_Min", "E_PA", "E_DC_Maj", "E_DC_Min", "DC_PA", "E_DC_PA", "Isl_rms"):
                 if column in child and column not in ("Isl_rms",):
@@ -503,6 +528,16 @@ def split_multi_component(
     gaul_out = Table({c: np.concatenate([np.asarray(gaul[c], dtype=float if c != "Source_id" else np.int64),
                                          np.asarray([g[c] for g in new_gaul], dtype=float if c != "Source_id" else np.int64)])
                       for c in gaul_columns})
+    # Merge after assigning child IDs so later entries retain their review IDs.
+    review = getattr(config, "reviewed_v3", None) or {}
+    for parent, keep, other in review.get("merge", []):
+        pair = np.isin(out["Source_id"], [keep, other])
+        if pair.sum() != 2 or not np.all(out["parent_id"][pair] == parent):
+            raise ValueError(f"Reviewed IDs no longer match parent {parent}")
+        gaul_out["Source_id"][gaul_out["Source_id"] == other] = keep
+        out["n_in_cluster"][out["parent_id"] == parent] -= 1
+        select = out["Source_id"] != other
+        order, out = order[select], out[select]
     srl_out = srl[~np.isin(np.asarray(srl["Source_id"]), list(parents))]
     return out, gaul_out, srl_out, np.asarray(flags)[order], np.asarray(classes, dtype="<U8")[order], {}
 
@@ -654,7 +689,7 @@ class ImageContext:
             beam_cov=beam_cov,
             beam_geo=math.sqrt(header["BMAJ"] * header["BMIN"]) * 3600,
             rms=np.squeeze(fits.getdata(rms)).astype(float),
-            frequency_ghz=float(header.get("RESTFRQ", header.get("CRVAL3"))) / 1e9,
+            frequency_ghz=reference_ghz(header),
         )
 
     def pixel(self, coords: SkyCoord) -> tuple[np.ndarray, np.ndarray]:
@@ -702,7 +737,11 @@ def build_groups(catalogue: Table, config: PhotometryStageConfig) -> tuple[np.nd
     cluster = np.asarray(catalogue["cluster_id"]) if "n_in_cluster" in catalogue.colnames else None
     in_cluster = np.asarray(catalogue["n_in_cluster"]) > 1 if cluster is not None else np.zeros(len(catalogue), bool)
 
+    review = getattr(config, "reviewed_v3", None) or {}
+    joint = [set(pair) for pair in review.get("joint", [])] if "parent_id" in catalogue.colnames else []
     def linked(i: int, j: int) -> bool:
+        if joint and {catalogue["Source_id"][i], catalogue["Source_id"][j]} in joint:
+            return True
         if i == j:
             return False
         if in_cluster[i] and in_cluster[j] and cluster[i] == cluster[j]:
@@ -741,7 +780,12 @@ def neighbour_list(catalogue: Table, srl: Table, bright: np.ndarray, config: Pho
     cat_coords = SkyCoord(catalogue["RA"], catalogue["DEC"], unit="deg")
     srl_coords = SkyCoord(srl["RA"], srl["DEC"], unit="deg")
     _, d, _ = srl_coords.match_to_catalog_sky(cat_coords)
+    # Fixed centres can move beyond the positional tolerance. Synthetic
+    # catalogues lack parent_id and may reuse IDs from the real sky.
+    parents = set(catalogue["parent_id"]) if "parent_id" in catalogue.colnames else set()
     for row, distance in zip(srl, d.arcsec):
+        if row["Source_id"] in parents:
+            continue
         if distance > 0.5:  # not a catalogue source
             out.append(
                 Neighbour(
@@ -808,6 +852,7 @@ def prepare_method_a(
     # correlation area in pixels is (sum K)^2.
     noise_area_pix = float(np.sum(noise_kernel)) ** 2
     jobs = []
+    review = (getattr(config, "reviewed_v3", None) or {}) if "parent_id" in catalogue.colnames else {}
     gaul_sources = np.asarray(gaul["Source_id"])
     for g in np.unique(groups):
         members = list(np.nonzero(groups == g)[0])
@@ -817,6 +862,8 @@ def prepare_method_a(
         if any(source_class[m] == "extended" for m in members):
             extent *= 2.0
         radius = extent + fit.fit_margin_beams * native.beam_geo
+        if any(str(catalogue["Source_id"][m]) in review.get("diffuse", {}) for m in members):
+            radius = max(radius, 12.)
         cut = native.cutout(centre, radius)
         mask = neighbour_mask(cut, native, neighbours, set(members), common=False)
         used = (np.hypot(cut.E, cut.N) <= radius) & ~mask & np.isfinite(cut.data)
@@ -836,6 +883,32 @@ def prepare_method_a(
         for m in members:
             rows = gaul[gaul_sources == catalogue["Source_id"][m]]
             extended = source_class[m] == "extended"
+            key = str(catalogue["Source_id"][m])
+            parent = int(catalogue["parent_id"][m]) if review else None
+            fixed = review.get("fixed_beam", {})
+            position = fixed.get(key) or (catalogue["RA"][m], catalogue["DEC"][m])
+            if key in fixed or ("fixed_beam" in catalogue.colnames and catalogue["fixed_beam"][m]):
+                coord = SkyCoord(*position, unit="deg")
+                e, n = native.offsets(cut, coord)
+                components.append(cr.ComponentGuess(m, float(catalogue["Peak_flux"][m]), float(e[0]),
+                                                    float(n[0]), *cr.shape(native.beam_cov), fixed_geometry=True))
+                bounds.append(0.)
+                max_sizes.append(size_limit(beam_major, False))
+                continue
+            resolved = parent in review.get("resolved_core", [])
+            if resolved or parent in review.get("beam_core", []):
+                e, n = native.offsets(cut, SkyCoord(*position, unit="deg"))
+                components.append(cr.ComponentGuess(m, float(catalogue["Peak_flux"][m]), float(e[0]),
+                    float(n[0]), *cr.shape(native.beam_cov), beam_shape=not resolved, intrinsic_limit=2.5 if resolved else None))
+                bounds.append(.5 if parent == 133 else .75)
+                max_sizes.append(beam_major + 2.5)
+                if key in review["diffuse"]:
+                    ra, dec, a, b, pa = review["diffuse"][key]
+                    e, n = native.offsets(cut, SkyCoord(ra, dec, unit="deg"))
+                    components.append(cr.ComponentGuess(m, 2e-5, float(e[0]), float(n[0]), a, b, pa, diffuse=True))
+                    bounds.append(4 if parent == 133 else 3)
+                    max_sizes.append(14 if parent == 133 else 16)
+                continue
             one = (bool(single[m]) or len(rows) == 1) and not (component_positions and m in component_positions)
             if one and not extended and not bright[m] and not in_cluster[m]:
                 e, n = native.offsets(cut, SkyCoord(catalogue["RA"][m], catalogue["DEC"][m], unit="deg"))
@@ -949,13 +1022,13 @@ def summarise_method_a(catalogue: Table, groups: np.ndarray, jobs: list[cr.Group
                 e, n, cov = source_shape(comps)
                 fmaj, fmin, fpa = cr.shape(cov)
                 dmaj, dmin, dpa, rmaj, rmin = cr.deconvolve(cov, beam)
-                return {"flux": flux, "e": e, "n": n, "fwhm_major": fmaj, "fwhm_minor": fmin, "fwhm_pa": fpa,
+                return {"peak": max(theta[6*k] for k in idx), "flux": flux, "e": e, "n": n, "fwhm_major": fmaj, "fwhm_minor": fmin, "fwhm_pa": fpa,
                         "dc_major": dmaj, "dc_minor": dmin, "dc_pa": dpa, "dc_theta": math.sqrt(dmaj * dmin),
                         "resolved_major": float(rmaj), "resolved_minor": float(rmin), "cov": cov}
 
             best = quantities(res.params)
             mc = [quantities(s) for s in res.samples if np.all(np.isfinite(s))]
-            keys = ("flux", "e", "n", "fwhm_major", "fwhm_minor", "dc_major", "dc_minor", "dc_theta")
+            keys = ("peak", "flux", "e", "n", "fwhm_major", "fwhm_minor", "dc_major", "dc_minor", "dc_theta")
             errors = {k: cr.summarise_samples([q[k] for q in mc])["std"] for k in keys}
             x, y = job.cut.pixels(np.array([best["e"]]), np.array([best["n"]]))
             coord = native.wcs.pixel_to_world(x[0], y[0])
@@ -1089,6 +1162,9 @@ def measure_group_in_image(
         flux_t = float(coef[k])
         var_t = float(cov[k, k])
         coord = per_source[m]["coord"]
+        px, py = np.rint(ctx.pixel(coord)).astype(int)
+        covered = (0 <= py < ctx.data.shape[0] and 0 <= px < ctx.data.shape[1]
+                   and np.isfinite(ctx.data[py, px]) and np.isfinite(ctx.rms[py, px]))
         e0, n0 = ctx.offsets(cut, coord)
         other_models = models[~sel].sum(axis=0) if (~sel).any() else 0.0
         own_template = unit_models[k]
@@ -1106,7 +1182,8 @@ def measure_group_in_image(
         out[m] = {
             "diffuse_tmpl_flux": float(coef[j]) if j is not None else np.nan,
             "diffuse_tmpl_err": math.sqrt(float(cov[j, j])) if j is not None and np.isfinite(cov[j, j]) and cov[j, j] > 0 else np.nan,
-            "tmpl_flux": flux_t,
+            "covered": covered,
+            "tmpl_flux": flux_t if covered else np.nan,
             "tmpl_err": math.sqrt(var_t) if np.isfinite(var_t) and var_t > 0 else np.nan,
             "tmpl_resid_rms": resid_rms,
             "ap": ap,
@@ -1129,16 +1206,32 @@ def per_source_beam(entry: dict) -> np.ndarray:
 # ---------------------------------------------------------------------------
 
 
-def adopt(values: list[tuple[float, float]]) -> tuple[float, float, float, float, int]:
-    """Midpoint of the methods' range; error = median statistical error and
-    half the range in quadrature."""
-    good = [(v, e) for v, e in values if np.isfinite(v) and np.isfinite(e) and e > 0]
-    if not good:
-        return np.nan, np.nan, np.nan, np.nan, 0
-    v = np.array([g[0] for g in good])
-    e = np.array([g[1] for g in good])
-    lo, hi = float(v.min()), float(v.max())
-    return 0.5 * (lo + hi), float(math.hypot(np.median(e), 0.5 * (hi - lo))), lo, hi, len(good)
+def reference_ghz(header):
+    """Use the image frequency axis, not a spectral-line rest frequency."""
+    for axis in range(1, header["NAXIS"]+1):
+        if header.get(f"CTYPE{axis}", "").startswith("FREQ"):
+            return (header[f"CRVAL{axis}"] * u.Unit(header.get(f"CUNIT{axis}") or "Hz")).to_value(u.GHz)
+    raise ValueError("Image has no frequency axis")
+
+
+def calibration_terms(config, catalogue):
+    # v3 delivery README, Known limits. Nearest pointing as in Fig. 4.
+    fields = json.loads((config.base.project_root.parent/"meta/pointings.json").read_text())
+    centres = SkyCoord([r["ra"] for r in fields.values()], [r["dec"] for r in fields.values()], unit="deg")
+    coords = SkyCoord(catalogue["RA"], catalogue["DEC"], unit="deg")
+    nearest = np.array(list(fields), int)[coords.match_to_catalog_sky(centres)[0]]
+    weak = [2,6,7,12,15,16,17,20,21,26,27,28,31,32,34,37,40,41,42,46,47,48,49,50,51,52,53,55,62,63,64,65]
+    faint = np.isin(nearest, weak) & (np.asarray(catalogue["snr_peak"]) < 30)
+    s4 = np.asarray(catalogue["cluster_name"], dtype=str) == "M31X J004147.80+411847.8"
+    common = np.hypot(config.calibration_fractional_error, .03*s4)
+    # S20 and S17 directions from M4_sources.json. Include the bright cores.
+    peeled = SkyCoord([10.422092444735544,10.715122354883425],
+                      [41.059137998401205,41.442795002948415],unit="deg")
+    distance = coords.match_to_catalog_sky(peeled)[1].arcmin
+    return dict(pointing=nearest, weak_selfcal=faint, s4=s4,
+                peel_zone=distance < config.crowding.near_bright_radius_arcmin,
+                peak_frac=np.hypot(common, .10*faint), flux_frac=np.hypot(common, .05*faint),
+                alpha_sys=np.hypot(.03, .15*s4))
 
 
 def bright_separation(catalogue: Table, bright: np.ndarray) -> np.ndarray:
@@ -1166,13 +1259,14 @@ def assemble(
     source_class: np.ndarray | None = None,
     masks: dict[int, dict] | None = None,
 ) -> Table:
-    cal = config.calibration_fractional_error
+    terms = calibration_terms(config, catalogue)
+    cal = terms["flux_frac"]
     n = len(catalogue)
     single = np.zeros(n, dtype=bool) if single is None else single
     source_class = np.full(n, "compact") if source_class is None else source_class
     masks = masks or {}
     out = Table()
-    for column in ("Name", "Source_id", "Isl_id", "S_Code", "snr_peak", "pb_response", "selection", "edge_fraction",
+    for column in ("Name", "Source_id", "parent_id", "Isl_id", "S_Code", "snr_peak", "pb_response", "selection", "edge_fraction",
                    "cluster_id", "cluster_name", "n_in_cluster"):
         if column in catalogue.colnames:
             out[column] = catalogue[column]
@@ -1192,6 +1286,12 @@ def assemble(
         if unit is not None:
             out[name].unit = unit
 
+    for key, values in terms.items():
+        out[key] = values
+    # Peak of the brightest fitted compact component for combined entries.
+    col("fit_peak", [per_source[i]["best"]["peak"] for i in range(n)], u.Jy/u.beam)
+    col("fit_peak_err_stat", [per_source[i]["errors"]["peak"] for i in range(n)], u.Jy/u.beam)
+    col("fit_peak_err", np.hypot(out["fit_peak_err_stat"], terms["peak_frac"]*out["fit_peak"]), u.Jy/u.beam)
     # Method A, native full band.
     col("RA", [per_source[i]["coord"].ra.deg for i in range(n)], u.deg)
     col("DEC", [per_source[i]["coord"].dec.deg for i in range(n)], u.deg)
@@ -1263,8 +1363,11 @@ def assemble(
         apb = [meas[i]["ap"] for i in range(n)]
         ap_flux = np.array([a.flux for a in apb])
         ap_err = np.array([a.error for a in apb])
+        covered = np.array([meas[i]["covered"] for i in range(n)])
+        out[f"{label}_covered"] = covered
         bd = bdsf[label]
         for method, flux, err in (("tmpl", tmpl, tmpl_err), ("ap", ap_flux, ap_err), ("bdsf", bd["total"], bd["e_total"])):
+            flux, err = np.where(covered, flux, np.nan), np.where(covered, err, np.nan)
             col(f"{label}_{method}_flux", flux, u.Jy)
             col(f"{label}_{method}_err_stat", err, u.Jy)
             col(f"{label}_{method}_err", np.hypot(err, cal * np.abs(flux)), u.Jy)
@@ -1275,20 +1378,34 @@ def assemble(
         col(f"{label}_ap_blend_fraction", [meas[i]["ap_blend_fraction"] for i in range(n)])
         col(f"{label}_bdsf_sep", bd["sep"], u.arcsec)
         out[f"{label}_bdsf_n_within"] = bd["n_within"]
-        # PyBDSF knows nothing of a decomposed source's diffuse component, so
-        # its flux includes it; it is reported but not used for those sources.
-        adopted = [
-            adopt([(tmpl[i], tmpl_err[i]), (ap_flux[i], ap_err[i])] + ([] if has_diffuse[i] else [(bd["total"][i], bd["e_total"][i])]))
-            for i in range(n)
-        ]
-        a = np.array(adopted)
-        col(f"{label}_adopt_flux", a[:, 0], u.Jy)
-        col(f"{label}_adopt_err_stat", a[:, 1], u.Jy)
-        col(f"{label}_adopt_err", np.hypot(a[:, 1], cal * np.abs(a[:, 0])), u.Jy)
-        col(f"{label}_methods_lo", a[:, 2], u.Jy)
-        col(f"{label}_methods_hi", a[:, 3], u.Jy)
-        out[f"{label}_n_methods"] = a[:, 4].astype(np.int16)
-        out[f"{label}_adopt_ok"] = np.isfinite(a[:, 0]) & np.isfinite(a[:, 1]) & (a[:, 1] > 0)
+        if label == "fullband":
+            flux, err = map(np.asarray, (out["fit_flux"], out["fit_flux_err"]))
+            available = np.asarray(out["fit_success"])
+        else:
+            flux, err = tmpl, tmpl_err
+            available = covered & np.asarray(out["fit_success"])
+        ok = available & np.isfinite(flux) & np.isfinite(err) & (err > 0)
+        col(f"{label}_adopt_flux", np.where(ok, flux, np.nan), u.Jy)
+        col(f"{label}_adopt_err_stat", np.where(ok, err, np.nan), u.Jy)
+        col(f"{label}_adopt_err", np.where(ok, np.hypot(err, cal*flux), np.nan), u.Jy)
+        out[f"{label}_adopt_ok"] = ok
+        lo, hi = np.full(n,np.nan), np.full(n,np.nan)
+        count = np.zeros(n,int)
+        disagree = np.zeros(n,bool)
+        for method in ("tmpl","ap","bdsf"):
+            valid = np.asarray(out[f"{label}_{method}_ok"]).copy()
+            if method == "bdsf":
+                valid &= ~has_diffuse
+            value = np.asarray(out[f"{label}_{method}_flux"])
+            error = np.asarray(out[f"{label}_{method}_err_stat"])
+            lo[valid] = np.fmin(lo[valid], value[valid])
+            hi[valid] = np.fmax(hi[valid], value[valid])
+            count += valid
+            disagree |= valid & ok & (abs(value-flux) > 3*np.hypot(error,err))
+        col(f"{label}_methods_lo", lo, u.Jy)
+        col(f"{label}_methods_hi", hi, u.Jy)
+        out[f"{label}_n_methods"] = count
+        out[f"{label}_disagree"] = disagree
 
     sub = [s.label for s in config.base.subbands]
     nu = np.array([frequencies[label] for label in sub])
@@ -1296,15 +1413,14 @@ def assemble(
         columns = spectral_index_columns(
             nu,
             np.column_stack([out[f"{label}_{method}_flux"] for label in sub]),
-            np.column_stack([out[f"{label}_{method}_err"] for label in sub]),
+            np.column_stack([out[f"{label}_{method}_err_stat"] for label in sub]),
             np.column_stack([out[f"{label}_{method}_ok"] for label in sub]),
-            config.candidates,
-            scale_by_reduced_chi2=True,
+            terms["alpha_sys"],
         )
         for name, values in columns.items():
             out[f"{method}_{name}"] = values
     out.meta["CMNBEAM"] = config.target_major_arcsec
-    out.meta["CALERR"] = cal
+    out.meta["CALERR"] = config.calibration_fractional_error
     return out
 
 
@@ -1502,7 +1618,7 @@ def write_qa_pages(config: PhotometryStageConfig, table: Table, catalogue: Table
                     e = np.array([row[f"{label}_{method}_err"] for label in labels]) * 1e3
                     axes[1, 2].errorbar(nu * (1 + 0.005 * (k - 1.5)), s, yerr=e, fmt=marker, color=colour, ms=3, capsize=1.5, lw=0.7, label=METHODS[method] if m == members[0] else None)
             axes[1, 2].set_xscale("log")
-            axes[1, 2].set_yscale("log")
+            axes[1, 2].axhline(0, color="0.7", lw=.5)
             axes[1, 2].set_xlabel("frequency [GHz]", fontsize=7)
             axes[1, 2].set_ylabel("flux density [mJy]", fontsize=7)
             axes[1, 2].legend(fontsize=5)
@@ -1632,7 +1748,6 @@ def summarise(config: PhotometryStageConfig, table: Table, convolution: dict, no
         },
         "low_aperture_correction": {label: int(np.sum(np.asarray(table[f"{label}_ap_correction"]) < 0.5)) for label in labels},
         "alpha_four_band": {},
-        "flags": {},
         "injection_test": injection,
         "settings": config.settings(),
     }
@@ -1641,10 +1756,6 @@ def summarise(config: PhotometryStageConfig, table: Table, convolution: dict, no
         valid = np.asarray(table[f"{method}_n_valid_subbands"]) == 4
         alpha = np.asarray(table[f"{method}_alpha_all_8p5_11p5"])
         summary["alpha_four_band"][method] = {"all": finite_statistics(alpha[valid]), "snr_gt_20": finite_statistics(alpha[valid & bright])}
-        summary["flags"][method] = {
-            key: int(np.sum(table[f"{method}_{key}"]))
-            for key in ("passes_upturn_level_1", "passes_upturn_level_2", "passes_excess_level_1", "passes_excess_level_2", "AME_candidate")
-        }
     write_json(layout.root / "summary.json", summary)
 
     g = summary["groups"]
@@ -1690,10 +1801,6 @@ def summarise(config: PhotometryStageConfig, table: Table, convolution: dict, no
             f"| {METHODS[method]} | {s['all'].get('count', 0)} | {s['all'].get('median', float('nan')):+.3f} | {s['all'].get('q16', float('nan')):+.3f} | "
             f"{s['all'].get('q84', float('nan')):+.3f} | {s['snr_gt_20'].get('count', 0)} | {s['snr_gt_20'].get('median', float('nan')):+.3f} |"
         )
-    lines += ["", "## 11.5 GHz flags", "", "| Method | upturn L1 | upturn L2 | excess L1 | excess L2 | AME candidate |", "|---|---:|---:|---:|---:|---:|"]
-    for method in METHODS:
-        f = summary["flags"][method]
-        lines.append(f"| {METHODS[method]} | {f['passes_upturn_level_1']} | {f['passes_upturn_level_2']} | {f['passes_excess_level_1']} | {f['passes_excess_level_2']} | {f['AME_candidate']} |")
     if injection:
         lines += ["", f"## Injection-recovery test ({injection['n_injected']} sources, {injection['n_in_pairs']} in pairs 1-2 beams apart)", "",
                   "| Quantity | isolated: median (16-84%) | pairs: median (16-84%) |", "|---|---|---|"]
@@ -1715,8 +1822,8 @@ def summarise(config: PhotometryStageConfig, table: Table, convolution: dict, no
         "",
         f"Aperture radius {ap.radius_fwhm:g} x FWHM at the image's beam (between {ap.min_radius_beams:g} beam and {ap.max_radius_arcsec:g}\"), "
         f"background annulus {ap.annulus_inner:g}-{ap.annulus_outer:g} R with all neighbours masked; aperture corrections from the method A model. "
-        f"Statistical errors (`*_err_stat`) exclude the flux scale; `*_err` adds {config.calibration_fractional_error:.0%} calibration in quadrature "
-        "and is used for the spectral indices (scaled by sqrt(chi2_red) when above one).",
+        "Primary fluxes use the native Gaussian model and signed sub-band templates. "
+        "Spectral fits use statistical errors and at least three bands. Relative calibration enters the slope error separately.",
     ]
     (layout.root / "summary.md").write_text("\n".join(lines) + "\n")
     return summary
@@ -1730,7 +1837,7 @@ def summarise(config: PhotometryStageConfig, table: Table, convolution: dict, no
 def stage_payload(config: PhotometryStageConfig) -> dict:
     stage01_layout = StagePaths.from_root(config.base.results_dir, create=False)
     catalogue = stage01.catalog_paths(stage01_layout, config.base)["catalogue_fits"]
-    used = list(source_images(config).values()) + [catalogue]
+    used = list(source_images(config).values()) + [catalogue, config.base.project_root.parent/"meta/pointings.json"]
     return {
         "settings": config.settings(),
         "stage01_signature": signature_of(stage01.stage_payload(config.base)),
@@ -1746,7 +1853,7 @@ def output_paths(config: PhotometryStageConfig, layout: StagePaths) -> dict[str,
         "csv": layout.catalogs / f"m31_xband_photometry_{tag}.csv",
         "components": layout.catalogs / f"m31_xband_components_{tag}.fits",
         "groups_json": layout.metadata / "group_fits.json",
-        "injection": layout.catalogs / "photometry_injection_recovery.fits",
+        **({"injection": layout.catalogs / "photometry_injection_recovery.fits"} if config.injection_test.get("enabled") else {}),
         "extended_masks": layout.maps / f"extended_source_masks_{tag}.fits",
         "segmentation": layout.maps / f"extended_source_segmentation_{tag}.fits",
         "summary_json": layout.root / "summary.json",
@@ -1767,7 +1874,6 @@ def run_photometry(config: PhotometryStageConfig, *, project_root: Path, force: 
     if not force and is_current(provenance, signature, outputs.values()):
         print(f"Stage 02 products are current: {config.base.portable_path(layout.root)} (use --force to rerun)")
         return 0
-    shutil.rmtree(layout.catalogs / "pybdsf_bands", ignore_errors=True)
 
     stage01_layout = StagePaths.from_root(config.base.results_dir, create=False)
     s1 = stage01.catalog_paths(stage01_layout, config.base)
@@ -1785,7 +1891,7 @@ def run_photometry(config: PhotometryStageConfig, *, project_root: Path, force: 
     native = ImageContext.load("native", inputs["full_measurement"], stage01.map_paths(stage01_layout)["rms"])
     maps = common_beam_maps(config, layout)
     bands = {label: ImageContext.load(label, maps[label], band_rms_map(layout, label)) for label in band_labels(config)}
-    frequencies = {label: float(fits.getheader(maps[label]).get("RESTFRQ")) / 1e9 for label in band_labels(config)}
+    frequencies = {label: bands[label].frequency_ghz for label in band_labels(config)}
 
     resid = np.squeeze(fits.getdata(stage01.map_paths(stage01_layout)["gaus_resid"])).astype(float)
     acf = cr.measure_noise_acf(resid, native.matrix)
@@ -1865,8 +1971,7 @@ def run_photometry(config: PhotometryStageConfig, *, project_root: Path, force: 
         injection_table, injection_summary = run_injection_test(sys.modules[__name__], config, native, bands, kernel, srl, config.injection_test)
         injection_table.write(outputs["injection"], overwrite=True)
         write_json(layout.metadata / "photometry_injection_summary.json", injection_summary)
-    else:
-        outputs.pop("injection")
+
     figures = plot_method_comparison(config, table, layout) + plot_alpha(config, table, layout)
     figures.append(write_qa_pages(config, table, catalogue, groups, jobs, results, native_meas, layout, masks))
     write_json(layout.metadata / "effective_config.json", {"base_config": config.base.portable_path(config.base.source_path), **config.settings()})

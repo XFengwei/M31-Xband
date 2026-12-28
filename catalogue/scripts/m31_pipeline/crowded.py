@@ -200,6 +200,10 @@ class ComponentGuess:
     major: float
     minor: float
     pa: float
+    fixed_geometry: bool = False
+    beam_shape: bool = False
+    intrinsic_limit: float | None = None
+    diffuse: bool = False
 
 
 @dataclass
@@ -260,11 +264,32 @@ def group_model(theta: np.ndarray, n_comp: int, E: np.ndarray, N: np.ndarray) ->
     return model
 
 
-def _fit_once(theta0, lower, upper, n_comp, E, N, data, rms):
+def _fit_once(theta0, lower, upper, n_comp, E, N, data, rms, intrinsic=(), beam=None):
+    # Optimise intrinsic axes, but expose observed shapes to all measurements.
+    def observed(theta):
+        if not intrinsic:
+            return theta
+        result = theta.copy()
+        for j in intrinsic:
+            result[j:j+3] = shape(beam + covariance(*theta[j:j+3]))
+        return result
     def residual(theta):
-        return (group_model(theta, n_comp, E, N) - data) / rms
+        return (group_model(observed(theta), n_comp, E, N) - data) / rms
 
-    return least_squares(residual, theta0, bounds=(lower, upper), x_scale="jac", method="trf", max_nfev=400 * len(theta0))
+    free = lower != upper
+    if not free.all():
+        def expand(values):
+            theta = lower.copy()
+            theta[free] = values
+            return theta
+        fit = least_squares(lambda values: residual(expand(values)), theta0[free],
+                            bounds=(lower[free], upper[free]), x_scale="jac", max_nfev=400 * len(theta0))
+        fit.x = expand(fit.x)
+    else:
+        fit = least_squares(residual, theta0, bounds=(lower, upper), x_scale="jac", method="trf", max_nfev=400 * len(theta0))
+    fit.raw = fit.x
+    fit.x = observed(fit.x)
+    return fit
 
 
 def fit_group(job: GroupFitInput) -> GroupFitResult:
@@ -283,6 +308,8 @@ def fit_group(job: GroupFitInput) -> GroupFitResult:
         theta0 += [max(comp.peak, job.rms), comp.e, comp.n, major, minor, comp.pa]
         lower += [0.0, comp.e - bound, comp.n - bound, job.min_fwhm, job.min_fwhm, -180.0]
         upper += [np.inf, comp.e + bound, comp.n + bound, limit, limit, 180.0]
+        if comp.fixed_geometry:
+            lower[-5:] = upper[-5:] = [comp.e, comp.n, comp.major, comp.minor, comp.pa]
         if job.restart_shape is not None:
             r_major = float(np.clip(job.restart_shape[0], job.min_fwhm * 1.01, limit * 0.99))
             r_minor = float(np.clip(job.restart_shape[1], job.min_fwhm * 1.01, r_major))
@@ -296,16 +323,38 @@ def fit_group(job: GroupFitInput) -> GroupFitResult:
     # Two starts: the PyBDSF shapes, and every component beam-shaped.  The
     # lower cost wins; this avoids broad or stripe-like local minima that a
     # faint source's PyBDSF shape can lead into.
-    best = _fit_once(theta0, lower, upper, n_comp, E, N, data, job.rms)
+    intrinsic = []
+    compact = np.asarray(compact)
+    for i, comp in enumerate(job.components):
+        j = 6*i + 3
+        if comp.diffuse:
+            lower[j:j+2] = 5.
+            theta0[j:j+2] = np.maximum(5., theta0[j:j+2])
+            compact[j:j+3] = theta0[j:j+3]
+        elif comp.beam_shape:
+            lower[j:j+3] = upper[j:j+3] = job.restart_shape
+        elif comp.intrinsic_limit:
+            intrinsic.append(j)
+            lower[j:j+2], upper[j:j+2] = 0., comp.intrinsic_limit
+            theta0[j:j+3], compact[j:j+3] = [1., .6, 60.], [2., 1., -30.]
+    best = _fit_once(theta0, lower, upper, n_comp, E, N, data, job.rms, intrinsic, job.beam_cov)
     start = "pybdsf"
     if job.restart_shape is not None:
-        second = _fit_once(np.asarray(compact), lower, upper, n_comp, E, N, data, job.rms)
+        second = _fit_once(compact, lower, upper, n_comp, E, N, data, job.rms, intrinsic, job.beam_cov)
         if second.cost < best.cost:
             best, start = second, "beam"
 
     components = list(job.components)
-    roles = ["main"] * n_comp
+    roles = ["diffuse" if c.diffuse else "main" for c in components]
     choice: dict = {}
+    for i, comp in enumerate(components):
+        if comp.diffuse:
+            _, snr = _component_flux_snr(job, best.x[6*i:6*i+6])
+            choice[comp.source] = dict(model="compact+diffuse", diffuse_snr=snr, flagged=snr < job.diffuse_snr_min)
+        elif comp.fixed_geometry or comp.beam_shape:
+            choice[comp.source] = dict(model="fixed beam" if comp.fixed_geometry else "beam")
+        elif comp.intrinsic_limit:
+            choice[comp.source] = dict(model="compact")
     if job.decompose and job.beam_cov is not None:
         best, lower, upper, components, roles, choice = _decompose(job, best, lower, upper, components, roles, used)
         n_comp = len(components)
@@ -313,11 +362,14 @@ def fit_group(job: GroupFitInput) -> GroupFitResult:
     # Components whose major axis ends at its upper limit: the size is not
     # constrained by the data and the fitted flux of such a component is
     # unreliable.  A diffuse component may legitimately reach the window.
-    at_limit = [bool(roles[i] != "diffuse" and max(best.x[6 * i + 3], best.x[6 * i + 4]) >= 0.98 * upper[6 * i + 3]) for i in range(n_comp)]
+    raw = best.raw if intrinsic else best.x
+    at_limit = [bool(roles[i] != "diffuse" and not (c.fixed_geometry or c.beam_shape)
+                     and max(raw[6*i+3:6*i+5]) >= .98 * upper[6*i+3])
+                for i, c in enumerate(components)]
     model_full = group_model(best.x, n_comp, cut.E, cut.N)
     residual = (data - group_model(best.x, n_comp, E, N))
     residual_rms = float(1.4826 * np.median(np.abs(residual - np.median(residual))))
-    chi2_red = float(np.sum((residual / job.rms) ** 2) / max(len(data) - len(best.x), 1))
+    chi2_red = float(np.sum((residual / job.rms) ** 2) / max(len(data) - np.count_nonzero(lower != upper), 1))
 
     rng = np.random.default_rng([job.seed, job.group])
     samples = np.full((job.n_monte_carlo, len(best.x)), np.nan)
@@ -325,7 +377,7 @@ def fit_group(job: GroupFitInput) -> GroupFitResult:
         white = rng.standard_normal(cut.data.shape)
         noise = oaconvolve(white, job.noise_kernel, mode="same")
         noise *= residual_rms / np.std(noise[used])
-        trial = _fit_once(best.x, lower, upper, n_comp, E, N, model_full[used] + noise[used], job.rms)
+        trial = _fit_once(raw, lower, upper, n_comp, E, N, model_full[used] + noise[used], job.rms, intrinsic, job.beam_cov)
         samples[k] = trial.x
     return GroupFitResult(
         group=job.group,

@@ -180,13 +180,8 @@ def _reviewed_for(values: Mapping[str, Any], name: str) -> tuple[str, ...]:
 
 
 @dataclass(frozen=True)
-class VisualAddition:
-    """A PyBDSF detection below the S/N cut kept after visual inspection.
-
-    The source is found again by position (within ``match_radius_arcsec``),
-    so the entry survives a renumbering of PyBDSF ids; the id is checked and
-    reported.  How the source is fitted is set in Stage 02 (source_overrides).
-    """
+class ExtendedParent:
+    """Extended-only parent matched by sky position on reviewed images."""
 
     pybdsf_source_id: int
     ra_deg: float
@@ -195,7 +190,7 @@ class VisualAddition:
     reviewed_for: tuple[str, ...] = ()  # image versions on which the decision was checked by eye
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, Any], name: str) -> "VisualAddition":
+    def from_mapping(cls, values: Mapping[str, Any], name: str) -> "ExtendedParent":
         try:
             ra, dec = float(values["ra_deg"]), float(values["dec_deg"])
             source_id = int(values["pybdsf_source_id"])
@@ -212,47 +207,26 @@ class VisualAddition:
 
 @dataclass(frozen=True)
 class CatalogSelectionConfig:
-    """Selection applied to the PyBDSF source catalogue: the peak S/N cut,
-    plus detections below it that were accepted after visual inspection,
-    minus sources truncated by the mosaic edge.
-
-    ``edge_fraction`` is the fraction of a circle of radius
-    max(PyBDSF FWHM, edge_radius_beams x beam major) around the source that
-    lies outside the image footprint; sources above ``max_edge_fraction``
-    are not catalogued.
-    """
+    """PB-scaled fitted peak and morphology at the parent level."""
 
     peak_snr_min: float
-    visual_additions: tuple[VisualAddition, ...] = ()
-    visual_rejections: tuple[VisualAddition, ...] = ()  # for the record; not used in the selection
+    min_primary_beam: float
+    extended_only: tuple[ExtendedParent, ...] = ()
     match_radius_arcsec: float = 1.0
-    max_edge_fraction: float = 1.0
     edge_radius_beams: float = 2.0
 
     @classmethod
     def from_mapping(cls, values: Mapping[str, Any]) -> "CatalogSelectionConfig":
-        additions = values.get("visual_additions", [])
-        if not isinstance(additions, list):
-            raise ValueError("catalog_selection.visual_additions must be a list")
+        pb = _positive_float(values["min_primary_beam"], "catalog_selection.min_primary_beam")
+        if pb > 1:
+            raise ValueError("Primary beam limit must be at most one")
         return cls(
-            peak_snr_min=_positive_float(
-                values.get("peak_snr_min"), "catalog_selection.peak_snr_min"
-            ),
-            visual_additions=tuple(
-                VisualAddition.from_mapping(_require_mapping(item, f"catalog_selection.visual_additions[{k}]"),
-                                            f"catalog_selection.visual_additions[{k}]")
-                for k, item in enumerate(additions)
-            ),
-            visual_rejections=tuple(
-                VisualAddition.from_mapping(_require_mapping(item, f"catalog_selection.visual_rejections[{k}]"),
-                                            f"catalog_selection.visual_rejections[{k}]")
-                for k, item in enumerate(values.get("visual_rejections", []))
-            ),
+            peak_snr_min=_positive_float(values["peak_snr_min"], "catalog_selection.peak_snr_min"),
+            min_primary_beam=pb,
+            extended_only=tuple(ExtendedParent.from_mapping(v, f"extended_only[{k}]")
+                                for k, v in enumerate(values.get("extended_only", []))),
             match_radius_arcsec=_positive_float(
                 values.get("match_radius_arcsec", 1.0), "catalog_selection.match_radius_arcsec"
-            ),
-            max_edge_fraction=_positive_float(
-                values.get("max_edge_fraction", 1.0), "catalog_selection.max_edge_fraction"
             ),
             edge_radius_beams=_positive_float(
                 values.get("edge_radius_beams", 2.0), "catalog_selection.edge_radius_beams"

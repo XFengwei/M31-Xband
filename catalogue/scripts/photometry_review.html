@@ -1,0 +1,48 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M31 · Photometry review</title>
+<style>
+body{margin:0;background:#eff3f5;color:#193349;font:16px/1.45 system-ui}header{background:#122c41;color:white;padding:20px 4%}h1,h2,p{margin:5px 0}header a{color:#91e3d9}main,nav,details{margin:12px auto;width:94%;max-width:1460px}nav{display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:#eff3f5;padding:8px 0;z-index:2}select,input,button{font:inherit;color:inherit;border:1px solid #bacad1;padding:8px;border-radius:6px;background:white;max-width:100%}button,summary{cursor:pointer}button{background:#146861;color:white}input{width:180px}section{background:white;border-radius:12px;padding:15px;margin:10px auto}article{display:grid;grid-template-columns:1fr 2fr;gap:14px}img{width:100%;display:block}b{color:#00665a}i{display:inline-block;background:#ffead2;color:#853707;border-radius:5px;padding:4px 8px;font-style:normal;margin:3px}small{color:#496779}table{width:100%;text-align:right;font-variant-numeric:tabular-nums}td,th{padding:4px;border-bottom:1px solid #e2e9ed}th:first-child,td:first-child{text-align:left}tr.warn{background:#fff2df}.line{display:flex;justify-content:space-around;font-weight:bold}a{color:#106260}#qa{cursor:zoom-in}#qa:fullscreen{object-fit:contain;background:white}button:disabled{opacity:.45}@media(max-width:920px){article{display:block}nav{position:static}body{font-size:14px}}
+</style>
+<header>M31 · X-BAND / 02<h1>Photometry review</h1><div id="stats"></div><a href="photometry_review.csv" download>Review index ↓</a> · <a href="../catalogs/m31_xband_photometry_snr4p75_cb3p4as.csv" download>Measurements ↓</a></header>
+<details><summary>Review rules and display scales</summary><p>Round filters include every entry of the reviewed parents. Entry 323 includes former 324, and 291 includes former 292. Search either ID. Fixed beams are excluded from free size warnings.</p>
+<p>Priority includes unsuccessful or invalid native fits, size limits, flagged decompositions, peak residual above 3σ, group reduced χ² above 2, integrated flux ≤3 statistical errors, or F2 method disagreement. A group residual may come from a neighbour. Highlighted rows indicate disagreement above three quadrature-combined statistical errors.</p>
+<p>Other checks include sub-band disagreements, incomplete bands, absent α, σα ≥ 1, spectral reduced χ² above 3 and split components at or below the parent S/N threshold. These are review prompts only. Context tags do not change selection.</p>
+<p>Top strip shows 24.5″ fields, north up and east left, at 3.4″ resolution. Cyan ticks mark this entry. Each band is divided by its local median rms. The shared asinh stretch is set by the brightest central feature. Grey means missing coverage. The lower panels show the whole fit group. Click to enlarge. Use the arrow keys to browse.</p></details>
+<nav><select id="filter" aria-label="Review filter"></select><input id="query" placeholder="Parent, entry or J2000" type="search"><button id="prev">←</button><select id="pick" aria-label="Entry"></select><button id="next">→</button><span id="pos"></span></nav>
+<main id="card"></main>
+<script>
+const rows=ROWS_JSON, pages=PAGES_JSON;
+const $=id=>document.getElementById(id), filter=$('filter'),query=$('query'),pick=$('pick');
+const tests={'All entries':r=>true,'Priority':r=>r.priority,'Any flag':r=>r.flags.length,'No flags':r=>!r.flags.length};
+for(const label of new Set(rows.flatMap(r=>r.flags.concat(r.context)))) tests[label]=r=>r.flags.includes(label)||r.context.includes(label);
+for(const [label,test] of Object.entries(tests)) filter.add(new Option(label+' ('+rows.filter(test).length+')',label));
+$('stats').textContent=rows.length+' entries · '+new Set(rows.map(r=>r.parent)).size+' parents · '+rows.filter(tests.Priority).length+' priority · '+rows.filter(tests['No flags']).length+' without review flags';
+let visible=[],index=0;
+const fmt=(v,d=1)=>v===null?'—':v.toFixed(d);
+function show(k){
+ index=k;pick.selectedIndex=k;
+ $('prev').disabled=k<=0;$('next').disabled=k>=visible.length-1;
+ $('pos').textContent=visible.length?(k+1)+' / '+visible.length:'No match';
+ const r=visible[k]; if(!r){$('card').innerHTML='';return}
+ const bands=['F2','SB1','SB2','SB3','SB4'];
+ $('card').innerHTML=`<section><h2>Parent ${r.parent} · Entry ${r.id} &nbsp; ${r.name}</h2>
+ <div>${r.flags.map(v=>'<i>'+v+'</i>').join('')||'<b>No review flags</b>'} <small>${r.context.join(' · ')}</small></div>
+ <article><div><p><b>α ${fmt(r.alpha,2)} ± ${fmt(r.error,2)}</b> · Group χ²ν ${fmt(r.chi,2)}</p>
+ <table><tr><th>µJy</th><th>Adopted ± total</th><th>Aperture</th><th>PyBDSF</th></tr>
+ ${r.flux.map(([s,e,a,b],j)=>'<tr class="'+(r.disagree[j]?'warn':'')+'"><td>'+bands[j]+'</td><td>'+fmt(s)+' ± '+fmt(e)+'</td><td>'+fmt(a)+'</td><td>'+fmt(b)+'</td></tr>').join('')}</table>
+ <small>F2 uses the native fit. Comparison columns use the common beam. Sub-band fluxes use forced templates. A dash marks an unavailable measurement.</small></div>
+ <div><div class="line">${bands.map(v=>'<span>'+v+'</span>').join('')}</div><img alt="Registered band cutouts" src="data:image/jpeg;base64,${r.stamp}"></div></article></section>
+ <section><b>Group ${r.group} · ${r.fit}</b> · <a href="qa_groups_cb3p4as.pdf#page=${r.page}">PDF page ${r.page}</a>
+ <p>Entries in this panel · ${rows.filter(t=>t.group===r.group).map(t=>t.id+' '+t.name).join(' / ')}</p>
+ <img id="qa" alt="Native model, residuals, apertures, growth and spectra" onclick="this.requestFullscreen()" src="data:image/jpeg;base64,${pages[r.group]}"></section>`;
+}
+function update(){
+ const q=query.value.trim().toLowerCase();
+ visible=rows.filter(r=>tests[filter.value](r)&&(!q||q==r.parent||q==r.id||(q==="324"&&r.id===323)||(q==="292"&&r.id===291)||(!/^\d+$/.test(q)&&r.name.toLowerCase().includes(q))));
+ pick.replaceChildren(...visible.map(r=>new Option('P'+r.parent+' · '+r.id+' '+r.name,r.id)));show(0)
+}
+filter.onchange=()=>{query.value='';update()};query.oninput=()=>{filter.selectedIndex=0;update()};pick.onchange=()=>show(pick.selectedIndex);
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);
+document.onkeydown=e=>{if(['INPUT','SELECT'].includes(e.target.tagName))return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')$('prev').click()};
+query.value=location.hash.slice(1);update()
+</script></html>

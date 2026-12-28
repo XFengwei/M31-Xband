@@ -212,71 +212,64 @@ def edge_fractions(config: PipelineConfig, srl: Table) -> np.ndarray:
     return out
 
 
-def select_sources(config: PipelineConfig, srl: Table, *, verbose: bool = False) -> dict[str, np.ndarray]:
-    """Which PyBDSF sources enter the catalogue, and why.
+def scaled_noise(flat, beam, xs, ys):
+    """Finite-pixel MAD in a centred 197-pixel square, scaled at the nearest PB pixel."""
+    pb = np.full(len(xs), np.nan)
+    rms = pb.copy()
+    height, width = flat.shape
+    for i, (x, y) in enumerate(zip(xs, ys)):
+        if not (np.isfinite(x) and np.isfinite(y)):
+            continue
+        x, y = round(float(x)), round(float(y))
+        if not (0 <= x < width and 0 <= y < height):
+            continue
+        pb[i] = beam[y, x]
+        if not (np.isfinite(pb[i]) and pb[i] > 0 and np.isfinite(flat[y, x])):
+            continue
+        box = flat[max(0, y-98):y+99, max(0, x-98):x+99]
+        values = box[np.isfinite(box)]
+        mad = np.median(np.abs(values - np.median(values)))
+        if mad > 0:
+            rms[i] = 1.4826 * mad / pb[i]
+    return pb, rms
 
-    Returns arrays aligned with ``srl``: ``snr`` (fitted peak / its error),
-    ``edge_fraction``, ``selected``, ``selection`` ("snr", "visual" or "")
-    and ``reason`` (``selection`` for catalogued sources, otherwise
-    "below S/N cut" or "edge-truncated").  Visual additions are matched by
-    position; a missing match is an error, so a changed PyBDSF run cannot
-    silently drop them.
-    """
-    selection_cfg = config.catalog_selection
-    snr = as_float_array(srl["Peak_flux"]) / as_float_array(srl["E_Peak_flux"])
-    selection = np.where(snr > selection_cfg.peak_snr_min, "snr", "").astype("<U6")
-    decisions: list[dict] = []
-    if selection_cfg.visual_additions:
-        coords = SkyCoord(srl["RA"], srl["DEC"], unit="deg")
-        source_ids = np.asarray(srl["Source_id"])
-        pending = [a for a in selection_cfg.visual_additions if config.decision_state(a.reviewed_for) == "not applied"]
-        if pending and verbose:
-            print(f"  {len(pending)} visual additions not reviewed for imaging {config.image_version}: not applied "
-                  f"(run --stage decisions)")
-        for addition in selection_cfg.visual_additions:
-            state = config.decision_state(addition.reviewed_for)
-            record = {"pybdsf_source_id": addition.pybdsf_source_id, "state": state, "applied": False}
-            decisions.append(record)
-            if state == "not applied":
-                continue
-            target = SkyCoord(addition.ra_deg, addition.dec_deg, unit="deg")
-            separation = target.separation(coords).arcsec
-            k = int(np.argmin(separation))
-            record["separation_arcsec"] = float(separation[k])
-            if separation[k] > selection_cfg.match_radius_arcsec:
-                message = (f"Visual addition PyBDSF {addition.pybdsf_source_id} at "
-                           f"({addition.ra_deg:.6f}, {addition.dec_deg:.6f}) has no PyBDSF source within "
-                           f"{selection_cfg.match_radius_arcsec:g}\" (nearest {separation[k]:.2f}\")")
-                if state == "reviewed":
-                    raise RuntimeError(message)
-                # Carried over from another image version: the source may have
-                # moved or gone; skip it and leave it to the decisions review.
-                record["state"] = "carried over, no match"
-                if verbose:
-                    print(f"  {message}: not applied (carried over; see --stage decisions)")
-                continue
-            if int(source_ids[k]) != addition.pybdsf_source_id and verbose:
-                print(f"  note: visual addition {addition.pybdsf_source_id} is now PyBDSF source {int(source_ids[k])}")
-            record["applied"] = True
-            if selection[k] == "snr":
-                if verbose:
-                    print(f"  note: visual addition {addition.pybdsf_source_id} already passes the S/N cut")
-            else:
-                selection[k] = "visual"
-    edge = edge_fractions(config, srl)
-    reason = np.where(selection != "", selection, "below S/N cut").astype("<U16")
-    truncated = (selection != "") & (edge > selection_cfg.max_edge_fraction)
-    reason[truncated] = "edge-truncated"
-    selection[truncated] = ""
-    if verbose and truncated.any():
-        ids = ", ".join(str(int(i)) for i in np.asarray(srl["Source_id"])[truncated])
-        print(f"  not catalogued, more than {selection_cfg.max_edge_fraction:.0%} outside the footprint: PyBDSF {ids}")
-    return {"snr": snr, "edge_fraction": edge, "selected": selection != "", "selection": selection, "reason": reason,
-            "decisions": decisions}
+
+def source_noise(rows, flat, beam, wcs):
+    coords = SkyCoord(rows["RA"], rows["DEC"], unit="deg")
+    return scaled_noise(flat, beam, *wcs.world_to_pixel(coords))
+
+
+def passes_cuts(rule, snr, pb):
+    return np.isfinite(snr) & (snr > rule.peak_snr_min) & (pb >= rule.min_primary_beam)
+
+
+def select_sources(config: PipelineConfig, srl: Table, *, verbose=False):
+    rule = config.catalog_selection
+    paths = input_paths(config)
+    path = paths["full_detection"]
+    pb, rms = source_noise(srl, fits.getdata(path).squeeze(),
+                           fits.getdata(paths["full_primary_beam"]).squeeze(), WCS(fits.getheader(path)).celestial)
+    snr = as_float_array(srl["Peak_flux"]) / rms
+    passed = passes_cuts(rule, snr, pb)
+    extended = np.zeros(len(srl), bool)
+    coords = SkyCoord(srl["RA"], srl["DEC"], unit="deg")
+    for entry in rule.extended_only:
+        if config.image_version not in entry.reviewed_for:
+            continue
+        hits = coords.separation(SkyCoord(entry.ra_deg, entry.dec_deg, unit="deg")).arcsec <= rule.match_radius_arcsec
+        if hits.sum() != 1 or np.any(extended & hits):
+            raise ValueError(f"Review extended-only match for ID {entry.pybdsf_source_id}")
+        extended |= hits
+    keep = passed & ~extended
+    reason = np.select([keep, passed, pb >= rule.min_primary_beam,
+                        np.isfinite(snr) & (snr > rule.peak_snr_min)],
+                       ["compact", "extended only", "S/N", "PB"], default="PB and S/N")
+    return dict(snr=snr, pb=pb, scaled_rms=rms, selected=keep, passed=passed, extended=extended,
+                edge_fraction=edge_fractions(config, srl), selection=np.where(keep,"snr",""), reason=reason)
 
 
 def build_catalogue(config: PipelineConfig, srl: Table, gaul: Table) -> Table:
-    """Sources above the peak S/N cut plus visual additions, with names and derived columns."""
+    """Compact parents passing both cuts, with names and derived columns."""
     choice = select_sources(config, srl, verbose=True)
     keep = choice["selected"]
     selected = srl[keep]
@@ -311,7 +304,9 @@ def build_catalogue(config: PipelineConfig, srl: Table, gaul: Table) -> Table:
     for column in ("Peak_flux", "E_Peak_flux", "Isl_rms"):
         out[column] = as_float_array(selected[column])
         out[column].unit = u.Jy / u.beam
+    out["scaled_rms"] = choice["scaled_rms"][keep][order]
     out["snr_peak"] = selected_snr
+    out.meta["PBMIN"] = config.catalog_selection.min_primary_beam
     for column in ("Maj", "E_Maj", "Min", "E_Min", "DC_Maj", "E_DC_Maj", "DC_Min", "E_DC_Min"):
         out[column] = as_float_array(selected[column]) * 3600.0
         out[column].unit = u.arcsec
@@ -329,10 +324,9 @@ def build_catalogue(config: PipelineConfig, srl: Table, gaul: Table) -> Table:
     out.meta["COMMENT"] = [
         "M31 JVLA X-band (8-12 GHz) full-band PyBDSF catalogue, Stage 01.",
         "Fluxes from the PB-corrected full-band image; sizes are FWHM.",
-        "selection: snr = fitted peak S/N above SNRCUT; visual = below the cut, kept after visual inspection.",
+        "Fitted peak / scaled_rms > SNRCUT, PB >= PBMIN, extended-only parents excluded.",
         "edge_fraction: fraction of a circle of radius max(FWHM, 2 beams) outside the image footprint.",
     ]
-    out.meta["NVISUAL"] = int(np.sum(selected_how == "visual"))
     return out
 
 
@@ -392,13 +386,12 @@ def plot_source_map(config: PipelineConfig, catalogue: Table, layout: StagePaths
     axis.coords[0].set_axislabel("RA (J2000)")
     axis.coords[1].set_axislabel("Dec (J2000)")
     axis.coords.grid(color="white", alpha=0.2, linestyle=":")
-    visual = np.asarray(catalogue["selection"]) == "visual" if "selection" in catalogue.colnames else np.zeros(len(catalogue), bool)
-    for row, by_eye in zip(catalogue, visual):
+    for row in catalogue:
         geometry = sky_ellipse_pixels(wcs, row["RA"], row["DEC"], row["Maj"], row["Min"], row["PA"], scale=2.5)
         axis.add_patch(
             Ellipse(
                 **geometry,
-                edgecolor="magenta" if by_eye else ("red" if row["S_Code"] == "S" else "orange"),
+                edgecolor="red" if row["S_Code"] == "S" else "orange",
                 facecolor="none",
                 linewidth=0.6,
             )
@@ -407,15 +400,13 @@ def plot_source_map(config: PipelineConfig, catalogue: Table, layout: StagePaths
         Line2D([], [], color="red", lw=1.2, label="catalogue, one Gaussian (S)"),
         Line2D([], [], color="orange", lw=1.2, label="catalogue, several Gaussians (M)"),
     ]
-    if visual.any():
-        handles.append(Line2D([], [], color="magenta", lw=1.2, label="catalogue, below S/N cut, kept after visual inspection"))
     if srl is not None:
         dropped = srl[~np.isin(np.asarray(srl["Source_id"]), np.asarray(catalogue["Source_id"]))]
         if len(dropped):
             x, y = wcs.world_to_pixel(SkyCoord(dropped["RA"], dropped["DEC"], unit="deg"))
             axis.scatter(x, y, s=28, facecolor="none", edgecolor="cyan", linewidth=0.6)
             handles.append(Line2D([], [], color="cyan", marker="o", ls="", mfc="none",
-                                  label=f"PyBDSF, fitted peak S/N \u2264 {config.catalog_selection.peak_snr_min:g}, not catalogued"))
+                                  label="Excluded parent"))
     axis.legend(handles=handles, loc="lower left", fontsize=7, framealpha=0.7,
                 title="ellipses: 2.5 \u00d7 fitted FWHM", title_fontsize=7)
     colorbar = figure.colorbar(im, ax=axis, location="top", pad=0.04)
@@ -431,7 +422,8 @@ def plot_source_map(config: PipelineConfig, catalogue: Table, layout: StagePaths
 
 def plot_catalogue_properties(config: PipelineConfig, catalogue: Table, srl: Table, layout: StagePaths) -> list[Path]:
     """S/N and flux distributions, and total/peak against S/N."""
-    snr_all = as_float_array(srl["Peak_flux"]) / as_float_array(srl["E_Peak_flux"])
+    snr_all = select_sources(config, srl)["snr"]
+    snr_all = snr_all[np.isfinite(snr_all) & (snr_all > 0)]
     fig, axes = plt.subplots(1, 3, figsize=(13, 3.8))
     bins = np.logspace(np.log10(max(snr_all.min(), 1)), np.log10(snr_all.max() * 1.1), 30)
     axes[0].hist(snr_all, bins=bins, color="0.7", label="all PyBDSF sources")
@@ -469,12 +461,11 @@ def summarise(config: PipelineConfig, srl: Table, gaul: Table, catalogue: Table,
     rms = np.squeeze(fits.getdata(map_paths(layout)["rms"])) if map_paths(layout)["rms"].exists() else None
     full = inputs["full_measurement"]
     choice = select_sources(config, srl)
-    states = [d["state"] for d in choice["decisions"]]
     summary = {
         "stage": STAGE,
         "image_version": config.image_version,
         "decision_policy": config.decision_policy,
-        "visual_additions": {state: states.count(state) for state in sorted(set(states))},
+        "min_primary_beam": config.catalog_selection.min_primary_beam,
         "full_band_beam_arcsec_deg": full["beam_arcsec_deg"],
         "subband_beams_arcsec_deg": {s.label: inputs[f"{s.label}_pbcor"]["beam_arcsec_deg"] for s in config.subbands},
         "source_detection": {k: v for k, v in config.to_dict()["source_detection"].items()},
@@ -483,9 +474,8 @@ def summarise(config: PipelineConfig, srl: Table, gaul: Table, catalogue: Table,
             "pybdsf_sources": len(srl),
             "pybdsf_gaussians": len(gaul),
             "catalogue_sources": len(catalogue),
-            "catalogue_by_snr_cut": int(np.sum(catalogue["selection"] == "snr")),
-            "catalogue_visual_additions": int(np.sum(catalogue["selection"] == "visual")),
-            "not_catalogued_edge_truncated": int(np.sum(choice["reason"] == "edge-truncated")),
+            "passing": int(choice["passed"].sum()),
+            "extended_only": int((choice["passed"] & choice["extended"]).sum()),
             "catalogue_single_gaussian_S": int(np.sum(catalogue["S_Code"] == "S")),
             "catalogue_multi_gaussian_M": int(np.sum(catalogue["S_Code"] == "M")),
             "catalogue_complex_C": int(np.sum(catalogue["S_Code"] == "C")),
@@ -512,19 +502,11 @@ def summarise(config: PipelineConfig, srl: Table, gaul: Table, catalogue: Table,
         "",
         f"- Full-band beam: {full['beam_arcsec_deg'][0]:.2f}\" x {full['beam_arcsec_deg'][1]:.2f}\", PA {full['beam_arcsec_deg'][2]:.1f} deg",
         f"- PyBDSF sources: {c['pybdsf_sources']} ({c['pybdsf_gaussians']} Gaussians)",
-        f"- Catalogue: {c['catalogue_sources']} sources = {c['catalogue_by_snr_cut']} with fitted peak S/N > "
-        f"{config.catalog_selection.peak_snr_min:g} + {c['catalogue_visual_additions']} below it kept after visual inspection "
-        f"({c['catalogue_single_gaussian_S']} S, {c['catalogue_multi_gaussian_M']} M, {c['catalogue_complex_C']} C); "
-        f"{c['not_catalogued_edge_truncated']} more not catalogued because more than "
-        f"{config.catalog_selection.max_edge_fraction:.0%} of their area is outside the mosaic",
+        f"- PB ≥ {config.catalog_selection.min_primary_beam:g}, PB-scaled S/N > {config.catalog_selection.peak_snr_min:g}. "
+        f"{c['passing']} pass, {c['extended_only']} extended only, {len(catalogue)} compact parents.",
         f"- Total flux density: {summary['catalogue_total_flux_mJy']['min']:.3f} - {summary['catalogue_total_flux_mJy']['max']:.2f} mJy "
         f"(median {summary['catalogue_total_flux_mJy']['median']:.3f})",
     ]
-    carried = {k: v for k, v in summary["visual_additions"].items() if k != "reviewed"}
-    if carried:
-        lines.append("- Visual additions not yet reviewed for these images: "
-                     + ", ".join(f"{v} {k}" for k, v in carried.items())
-                     + " (see results/decisions_check.md)")
     if "rms_map_uJy_per_beam" in summary:
         r = summary["rms_map_uJy_per_beam"]
         lines.append(f"- Local rms (PB-corrected): median {r['median']:.2f} uJy/beam (16-84%: {r['p16']:.2f}-{r['p84']:.2f}); area {summary['area_deg2']:.3f} deg2")
@@ -606,10 +588,25 @@ def run_detection(config: PipelineConfig, *, force: bool = False) -> int:
     return 0
 
 
+def selection_payload(config, layout):
+    """Trace a selection-only refresh to the original detection and saved products."""
+    paths = catalog_paths(layout, config)
+    files = [layout.metadata / "provenance.json", paths["srl_fits"], paths["gaul_fits"],
+             paths["catalogue_csv"], paths["catalogue_fits"], *map_paths(layout).values()]
+    return dict(selection=stage_payload(config), products=file_fingerprints(files, config.project_root))
+
+
 def stage_status(config: PipelineConfig) -> str:
     layout = StagePaths.from_root(config.results_dir, create=False)
     provenance = layout.metadata / "provenance.json"
     if not provenance.exists():
         return "not run"
     current = is_current(provenance, signature_of(stage_payload(config)), expected_outputs(config, layout))
+    refresh = layout.metadata / "selection_provenance.json"
+    if not current and refresh.exists():
+        try:
+            current = is_current(refresh, signature_of(selection_payload(config, layout)),
+                                 catalog_paths(layout, config).values())
+        except FileNotFoundError:
+            current = False
     return "current" if current else "stale (inputs, settings or products changed)"

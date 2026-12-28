@@ -210,7 +210,7 @@ def measure_point_injections(config: CatalogueStageConfig, ctx: FitContext) -> T
         for column in ("Maj", "Min", "DC_Maj"):
             catalogue[column] = as_float_array(found[column]) * 3600.0
         catalogue["S_Code"] = np.char.strip(np.asarray(found["S_Code"], dtype=str))
-        catalogue["snr_peak"] = as_float_array(found["Peak_flux"]) / as_float_array(found["E_Peak_flux"])
+        catalogue["snr_peak"] = as_float_array(found["Peak_flux"]) / as_float_array(found["scaled_rms"])
         catalogue["pb_response"] = as_float_array(sel["pb"])
         gaul = Table()
         gaul["Source_id"] = catalogue["Source_id"]
@@ -417,8 +417,8 @@ RELEASE_COLUMNS: list[tuple[str, str | None, str | None, str]] = [
     ("morph_core_diffuse", None, None, "Fitted as a compact core plus a diffuse Gaussian"),
     ("near_bright_source", "near_bright_source", None, "Within 4.5 arcmin of a source with peak > 10 mJy/beam (S20, A): lower reliability"),
     ("sep_bright_arcmin", "sep_bright_arcmin", "arcmin", "Distance to the nearest bright source (other than itself)"),
-    ("snr_peak", "snr_peak", None, "PyBDSF fitted peak / its error (the catalogue S/N)"),
-    ("selection", "selection", None, "How the source entered the catalogue: snr (peak S/N > 5) or visual (added after inspection)"),
+    ("snr_peak", "snr_peak", None, "Peak / parent PB-scaled rms (component peak for splits)"),
+    ("selection", "selection", None, "Parent selected by PB and fitted peak S/N, after morphology review"),
     ("pb_response", "pb_response", None, "Mosaic primary-beam response at the position"),
     ("edge_fraction", "edge_fraction", None, "Fraction of the surrounding circle (radius max(FWHM, 2 beams)) outside the mosaic"),
     ("n_components", "n_components", None, "Number of Gaussian components (diffuse component not counted)"),
@@ -439,25 +439,25 @@ RELEASE_COLUMNS: list[tuple[str, str | None, str | None, str]] = [
 for _band, _nu in zip(BANDS, ("10.0", "8.5", "9.5", "10.5", "11.5")):
     RELEASE_COLUMNS += [
         (f"nu_{_band}", f"nu_{_band}", "GHz", f"Frequency of the {_band} image"),
-        (f"S_{_band}", f"{_band}_adopt_flux", "mJy", f"Adopted flux density, {_band} (midpoint of the methods; see Catalogue methods)"),
-        (f"E_S_{_band}", f"{_band}_adopt_err", "mJy", f"Uncertainty of S_{_band}, incl. 5% flux-scale error and half the method range"),
+        (f"S_{_band}", f"{_band}_adopt_flux", "mJy", f"Adopted flux density, {_band} (native Gaussian at full band, forced template in sub-bands)"),
+        (f"E_S_{_band}", f"{_band}_adopt_err", "mJy", f"Uncertainty of S_{_band}, including calibration terms"),
+        (f"flag_{_band}_disagree", f"{_band}_disagree", None, "Photometric methods disagree beyond three combined statistical errors"),
         (f"S_{_band}_lo", f"{_band}_methods_lo", "mJy", f"Lowest method flux density, {_band}"),
         (f"S_{_band}_hi", f"{_band}_methods_hi", "mJy", f"Highest method flux density, {_band}"),
     ]
 RELEASE_COLUMNS += [
     ("S_fit_native", "fit_flux", "mJy", "Method A flux density, native full-band beam"),
     ("E_S_fit_native", "fit_flux_err", "mJy", "Uncertainty of S_fit_native (Monte Carlo)"),
-    ("alpha", "adopt_alpha_all_8p5_11p5", None, "Spectral index (S ~ nu^alpha) from the four sub-bands, adopted fluxes"),
+    ("alpha", "adopt_alpha_all_8p5_11p5", None, "Spectral index (S ~ nu^alpha) from at least three sub-bands with signed fluxes"),
     ("E_alpha", "adopt_E_alpha_all_8p5_11p5", None, "Uncertainty of alpha"),
     ("alpha_chi2_red", "adopt_chi2red_alpha_all_8p5_11p5", None, "Reduced chi-square of the power-law fit"),
     ("n_subbands", "adopt_n_valid_subbands", None, "Number of sub-bands with a valid adopted flux"),
-    ("excess_11p5_sigma", "adopt_excess_11p5_sigma", None, "11.5 GHz flux above the 8.5-10.5 GHz power law, in sigma"),
-    ("flag_11p5_upturn", "adopt_passes_upturn_level_1", None, "Spectrum turns up at 11.5 GHz (level 1)"),
-    ("flag_AME_candidate", "adopt_AME_candidate", None, "Candidate for anomalous microwave emission (rising spectrum)"),
-    ("S_diffuse", "diffuse_fit_flux", "mJy", "Core+diffuse sources: flux density of the diffuse component (native)"),
-    ("diffuse_fwhm_major", "diffuse_fit_fwhm_major", "arcsec", "Core+diffuse sources: observed FWHM major axis of the diffuse component"),
-    ("S_mask", "mask_flux", "mJy", "Extended sources: flux density inside the S/N >= 3 mask (common-beam full band)"),
-    ("mask_area", "mask_area", "arcsec2", "Extended sources: area of the S/N >= 3 mask"),
+    ("flag_alpha_uncertain", "adopt_alpha_uncertain", None, "No slope or total slope error at least one"),
+    ("E_alpha_stat", "adopt_E_alpha_stat", None, "Statistical uncertainty of alpha"),
+    ("E_alpha_sys", "alpha_sys", None, "Relative calibration uncertainty of alpha"),
+    ("flag_weak_selfcal", "weak_selfcal", None, "Extra self-calibration allowance applied"),
+    ("flag_peel_zone", "peel_zone", None, "Within 4.5 arcmin of S20 or S17, including their cores"),
+    ("flag_S4", "s4", None, "Extra S4 calibration allowance applied"),
 ]
 MJY_COLUMNS = {name for name, _, unit, _ in RELEASE_COLUMNS if unit == "mJy"}
 
@@ -644,8 +644,8 @@ def stage_payload(config: CatalogueStageConfig) -> dict:
     s2 = StagePaths.from_root(config.photometry.results_dir, create=False)
     s3 = StagePaths.from_root(config.completeness.results_dir, create=False)
     inputs = [
-        s2.catalogs / f"m31_xband_photometry_snr5_cb{config.photometry.beam_tag}.fits",
-        s2.catalogs / f"m31_xband_components_snr5_cb{config.photometry.beam_tag}.fits",
+        s2.catalogs / f"m31_xband_photometry_{config.base.selection_tag}_cb{config.photometry.beam_tag}.fits",
+        s2.catalogs / f"m31_xband_components_{config.base.selection_tag}_cb{config.photometry.beam_tag}.fits",
         s3.catalogs / "injected_recovered.fits",
     ]
     return {
@@ -674,8 +674,8 @@ def run_catalogue(config: CatalogueStageConfig, *, project_root: Path, force: bo
 
     phot = config.photometry
     s2 = StagePaths.from_root(phot.results_dir, create=False)
-    table = Table.read(s2.catalogs / f"m31_xband_photometry_snr5_cb{phot.beam_tag}.fits")
-    components = Table.read(s2.catalogs / f"m31_xband_components_snr5_cb{phot.beam_tag}.fits")
+    table = Table.read(s2.catalogs / f"m31_xband_photometry_{phot.base.selection_tag}_cb{phot.beam_tag}.fits")
+    components = Table.read(s2.catalogs / f"m31_xband_components_{phot.base.selection_tag}_cb{phot.beam_tag}.fits")
     print("Stage 04: loading the native image and noise model")
     ctx = fit_context(config)
     beam = cr.shape(ctx.native.beam_cov)[:2]

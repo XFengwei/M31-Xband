@@ -203,7 +203,7 @@ def _spectrum_panel(ax, row):
     for k, (method, (marker, colour, label)) in enumerate(METHOD_STYLE.items()):
         s = np.array([row[f"{b}_{method}_flux"] for b in SUBBANDS], float) * 1e3
         e = np.array([row[f"{b}_{method}_err"] for b in SUBBANDS], float) * 1e3
-        ok = np.isfinite(s) & (s > 0)
+        ok = np.isfinite(s) & np.isfinite(e)
         if ok.any():
             ax.errorbar(nu_sub[ok] * (1 + 0.006 * (k - 1.5)), s[ok], yerr=e[ok], fmt=marker, color=colour, ms=6 if method == "adopt" else 4,
                         capsize=2, lw=0.8, label=label, zorder=3 if method == "adopt" else 2)
@@ -212,7 +212,7 @@ def _spectrum_panel(ax, row):
             ax.errorbar(float(row["nu_fullband"]) * (1 + 0.006 * (k - 1.5)), sf, yerr=ef, fmt=marker, mfc="none", color=colour,
                         ms=6 if method == "adopt" else 4, capsize=2, lw=0.6, alpha=0.8)
     s = np.array([row[f"{b}_adopt_flux"] for b in SUBBANDS], float)
-    e = np.array([row[f"{b}_adopt_err"] for b in SUBBANDS], float)
+    e = np.array([row[f"{b}_adopt_err_stat"] for b in SUBBANDS], float)
     fit = fit_power_law(nu_sub, s, e)
     if np.isfinite(fit.alpha):
         grid = np.linspace(8.0, 12.0, 50)
@@ -255,10 +255,8 @@ def _text_panel(ax, row, cls):
     flags = []
     if bool(row["fit_size_at_limit"]):
         flags.append("size at fit limit")
-    if bool(row["adopt_passes_upturn_level_1"]):
-        flags.append("11.5 GHz upturn")
-    if bool(row["adopt_AME_candidate"]):
-        flags.append("AME candidate")
+    if bool(row["adopt_alpha_uncertain"]):
+        flags.append("uncertain spectral index")
     if float(row["edge_fraction"]) > 0:
         flags.append(f"edge {float(row['edge_fraction']):.0%}")
     lines.append(("Flags", ", ".join(flags) or "—"))

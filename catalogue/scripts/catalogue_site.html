@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M31 · JVLA X-band compact sources</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;background:#eff4f8;color:#09264c;font:16px/1.5 system-ui}header{background:#08264d;color:white;padding:25px 4%}header a{color:#b4dcff}h1{margin:6px 0;font-size:clamp(24px,4vw,37px)}header span{color:#aad4ff;letter-spacing:.1em;font-size:13px}main{max-width:1350px;margin:auto;padding:20px 4%}section{background:white;padding:18px;border-radius:8px;min-width:0}input,select{padding:9px;font:inherit;width:100%;border:1px solid #92acc7;border-radius:4px;margin:5px 0}nav{overflow:auto;max-height:62vh}nav a{display:block;padding:8px;text-decoration:none;border-bottom:1px solid #dfe8ee}nav a.active{background:#164f91;color:white}a{color:#145a9d}h2,h3{margin:.2em 0}p{margin:.6em 0}img{width:100%;display:block}article{display:grid;grid-template-columns:300px 1fr;gap:16px;margin:15px 0}table{border-collapse:collapse;width:100%;font:14px/1.55 system-ui;font-variant-numeric:tabular-nums}td,th{padding:5px;text-align:right;border-bottom:1px solid #dee9f2}td:first-child,th:first-child{text-align:left}small{font-size:13px}div{overflow:auto}summary{cursor:pointer;font-weight:600}strong{color:#9c420f}@media(max-width:780px){article{display:block}nav{max-height:170px}section{margin-bottom:12px;padding:12px}h2{font-size:18px}}
+summary{cursor:pointer;color:#1c5cab;font-weight:600}details{margin:1em 0}
+</style>
+<header><span>JVLA &nbsp; / &nbsp; X-BAND &nbsp; / &nbsp; WORKING CATALOGUE</span>
+<h1>M31 · Southern disk</h1>285 detections &nbsp; / &nbsp; 177 compact detections &nbsp; / &nbsp; 199 entries &nbsp; · &nbsp; <a href="https://github.com/XFengwei/M31-Xband">Reduction repository</a></header>
+<main>
+<details><summary>Selection, measurements and file guide</summary>
+<p>Preliminary Stage 02 snapshot. PyBDSF searched the uncorrected F2 image for peaks above 5σ and traced islands to 3σ. The fitted peak on the corrected image must exceed 4.75 times the local rms corrected for primary beam (PB) attenuation, with PB ≥ 0.15. Seven detections contain only extended emission. The 101 other exclusions fail one or both cuts.</p>
+<p>Detections use original PyBDSF IDs. Match detections.Source_id to photometry.parent_id and link components by Name. Each catalogue entry combines its compact Gaussian components. Diffuse components are excluded. The figures show the whole fitting group, including neighbours. Component flux errors are correlated. Use the entry uncertainties for the combined flux.</p>
+<p>CSV coordinates are J2000 degrees, sizes in arcsec, position angles in degrees, peak brightness in Jy/beam and flux densities in Jy. Full-band fluxes use native Gaussian fits. SB1–SB4 (spw1–spw4) use fixed templates at 3.4″ resolution in order of increasing frequency. Errors ending in err_stat are statistical. Total errors include calibration. The spectral index α uses Sν ∝ να. Flags mark measurements requiring care. Empty cells indicate unavailable values.</p></details>
+<p>Download CSV &nbsp; <a href="detections.csv">Detections</a> · <a href="components.csv">Gaussian components</a> · <a href="photometry.csv">Photometry</a> · <a href="extended.csv">3σ footprints</a> · <a href="growth/estimates.csv">Extended photometry</a> · <a href="apertures.csv">Compact aperture checks</a></p><p>White ellipses show the restoring beam. Scale bars assume 785 kpc and give projected distances at M31. <a href="growth/growth_1p5R.pdf">All seven growth curves (PDF)</a></p>
+<article><section>
+<label>Find a detection <input id="search" type="search" placeholder="Parent ID or source name"></label>
+<select id="filter" aria-label="Selection"><option value="">All detections</option><option>compact</option><option>extended only</option><option value="excluded">Outside cuts</option></select>
+<small id="count"></small><nav></nav></section>
+<section id="view" aria-live="polite"></section></article>
+<noscript>Use the CSV links above or enable JavaScript to browse individual detections.</noscript>
+</main>
+<script>
+const [D,P,C,E,G,A]=/*CATALOGUE*/;
+const el=q=>document.querySelector(q), num=(x,n=2)=>x==null?'—':x.toFixed(n), micro=x=>x==null?'—':num(x*1e6);
+const entries=d=>P.filter(p=>p.parent_id===d.Source_id);
+function table(head,rows){return '<div><table><tr>'+head.map(x=>'<th>'+x+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table></div>'}
+function detail(p){
+ const ap=A.find(a=>a.Source_id===p.Source_id);
+ const check='<h3>Full-band photometry</h3><p>Adopted Gaussian integral: <b>'+micro(p.fullband_adopt_flux)+' µJy</b>. Aperture check: '+micro(ap.apn_flux)+' ± '+micro(ap.apn_flux_err)+' µJy (statistical), radius '+num(ap.apn_radius)+'″.</p><p>We subtracted fitted neighbours, measured the background at 1.4–2.2 aperture radii and corrected the aperture sum with the source model. Sub-band fits keep positions and shapes fixed.</p>';
+ const rows=['fullband','spw1','spw2','spw3','spw4'].map((b,i)=>[i?'SB'+i:'F2',...['flux','err_stat','err'].map(k=>micro(p[b+'_adopt_'+k]))]);
+ const comps=C.filter(c=>c.Name===p.Name).map(c=>[c.role,num(c.RA,6),num(c.DEC,6),num(c.fwhm_major)+' × '+num(c.fwhm_minor),num(c.fwhm_pa,1),micro(c.flux)]);
+ const plot='checks/'+p.Source_id+'.png';
+ const chart='<h3>Aperture check and spectrum</h3><a href="'+plot+'"><img loading="lazy" src="'+plot+'" alt="F2 growth and sub-band flux densities for '+p.Name+'"></a><p>Orange marks half the background-subtracted flux within R. The dashed line marks R. The blue line fits the adopted fluxes in '+rows.slice(1).filter(r=>r[1]!=='—').length+' bands (S<sub>ν</sub> ∝ ν<sup>α</sup>). Errors include calibration. Comparison points are shifted slightly for clarity.</p>';
+ return '<h3>Entry '+p.Source_id+' · '+p.Name+'</h3>'+chart+'<strong>'+(p.flags||'')+'</strong><details><summary>Flux densities, position and Gaussian components</summary><p>'+num(p.RA,6)+'°, '+num(p.DEC,6)+'° · '+p.fit_model+'</p>'+check+table(['Band','Flux (µJy)','Stat. error','Total error'],rows)+'<p>Gaussian components</p>'+table(['Role','RA (°)','Dec (°)','FWHM (″)','PA (°)','Flux (µJy)'],comps)+'</details><hr>';
+}
+function growth(k){
+ const m=G.find(v=>v.ID===k),url='growth/'+k+'.png';
+ const size=q=>num(m[q],1)+'″ ('+num(m[q+'_p16'],1)+'–'+num(m[q+'_p84'],1)+'″)';
+ const note=k===25?'Diffuse region. The curve still rises at R. Treat the flux and diameters as aperture dependent.':k===171?'The mask around ID 172 removes 7.8% of the aperture. No missing flux was filled in.':'';
+ return '<h3>Aperture photometry · provisional</h3><strong>'+note+'</strong><p>R = '+m.R+'″ · '+m.n+' blank apertures · '+num(m.inner_S,0)+' ± '+num(m.blank_plus_cal,0)+' µJy within R</p>'+
+ '<a href="'+url+'"><img src="'+url+'" alt="F2 image, matching aperture and mask view, and growth curve to 1.5 R"></a>'+
+ '<p>Both F2 panels show the same field with north up and east left. The black circle marks the adopted aperture. The blue dotted, blue dashed and orange dashed circles mark 1.25, 1.65 and 2.05 R. Hatching masks neighbours. The open circle and square mark D₅₀/2 and D₉₀/2 on the radius axis. The blue band shows the 16th–84th percentiles to R. Beyond 1.25 R (beige), the aperture overlaps the nearer background annulus.</p>'+
+ table(['Background','Flux (µJy)','D₅₀','D₉₀'],[['1.25–1.65 R',num(m.inner_S,0),size('inner_D50'),size('inner_D90')],['1.65–2.05 R',num(m.outer_S,0),num(m.outer_D50,1)+'″',num(m.outer_D90,1)+'″']])+
+ '<p>We sum signed F2 pixels about the detection centre after subtracting a 3σ-clipped median. The first annulus gives the adopted flux. Its error combines blank scatter ('+num(m.inner_sigma,1)+' µJy) and 5% calibration in quadrature. Background choice and aperture size are separate sensitivities. Observed diameters enclose 50% and 90% of that aperture flux. Parentheses give 16th–84th percentiles at fixed R.</p><a href="growth/profiles.csv">Download radial profiles</a><hr>';
+}
+function overview(d){
+ const k=d.Source_id,e=E.find(x=>x.Source_id===k),src='cutouts/'+k+'.png';
+ const pos='Detection centre (J2000) '+num(d.RA,6)+'°, '+num(d.DEC,6)+'°';
+ const title=e?'Extended emission':'Outside cuts · '+({'PB':'PB below 0.15','S/N':'Peak S/N ≤ 4.75','PB and S/N':'PB below 0.15 and peak S/N ≤ 4.75'}[d.reason]);
+ let html='<h3>'+title+'</h3><p>'+pos+'</p>'+(e?growth(k)+'<details><summary>Diagnostic · Peak and 3σ footprint</summary>':'')+'<a href="'+src+'"><img src="'+src+'" alt="F2 cutouts of detection '+k+'"></a><p>North up, east left. Orange ticks mark the PyBDSF peak. Pale blue-grey marks missing coverage.</p>';
+ if(!e)return html+'<p>This detection did not enter compact-source photometry.</p>';
+ if(k===25)html+='<strong>ID 25 is diffuse. The contour isolates only a small peak. Its centre, area and flux do not represent the full region.</strong>';
+ return html+'<h3>Peak-connected emission only</h3>'+
+ table(['Quantity','Value'],[['PyBDSF island flux density',micro(e.PyBDSF_island_Jy)+' µJy'],['3σ centroid (J2000)',num(e.RA_deg,6)+'°, '+num(e.Dec_deg,6)+'°'],['3σ integrated flux density',micro(e.flux_3sigma_Jy)+' µJy'],['3σ area',num(e.area_arcsec2)+' arcsec²'],['Equivalent diameter',num(e.equivalent_diameter_arcsec)+'″']])+
+ '<p>The orange outline encloses connected F2 pixels at or above 3 times the local PB-scaled rms around the fitted peak. The centroid is weighted by brightness. The integrated flux sums these pixels in beam units. The diameter is that of a circle of equal area.</p><p>These measurements can miss faint or disconnected structure. No background or aperture correction was applied. The original PyBDSF island sum uses a different footprint and may include nearby emission. Neither estimate is a compact-source fit.</p></details>';
+}
+function render(){
+ const q=el('#search').value.trim().toLowerCase(),f=el('#filter').value;
+ const data=D.filter(d=>(!f||(f==='excluded'?!['compact','extended only'].includes(d.reason):d.reason===f))&&(!q||String(d.Source_id)===q||[d.Name,...entries(d).map(p=>p.Name)].some(n=>n.toLowerCase().includes(q)&&!/^[0-9]+$/.test(q))));
+ const d=data.find(x=>'#id-'+x.Source_id===location.hash)||data[0];
+ el('#count').textContent=data.length+' detections';
+ el('nav').innerHTML=data.map(x=>'<a class="'+(x===d?'active':'')+'" href="#id-'+x.Source_id+'">ID '+x.Source_id+' · '+x.reason+'<br><small>'+x.Name+'</small></a>').join('');
+ if(!d){el('#view').textContent='No match. Change the ID or selection.';return}
+ const ps=entries(d),groups=[...new Set(ps.map(p=>p.group_id))];
+ el('#view').innerHTML='<h2>Detection '+d.Source_id+' · '+d.reason+'</h2>'+d.Name+'<p>PB '+num(d.pb_response,3)+' · Peak S/N '+num(d.snr_scaled)+' · Initial Gaussians '+d.n_gaussians+' · Entries '+ps.length+'</p><a href="#id-'+d.Source_id+'">Permanent link to detection</a><hr>'+(ps.length?groups.map(groupView).join('')+ps.map(detail).join(''):overview(d));
+}
+function groupView(g){
+ const file='g-'+String(g+1).padStart(3,'0');
+ const mask='groups/'+file+'.jpg',fit='panels/'+file+'.png';
+ return '<a href="'+mask+'"><img src="'+mask+'" alt="Fit mask, Gaussian widths and labelled apertures for group '+g+'"></a>'+
+ '<p>Grey shading marks pixels excluded from the fit. Orange ellipses show Gaussian FWHM (dashed for diffuse components). Orange circles mark apertures, dotted blue circles bound the background annuli. Numbers identify catalogue entries in the group.</p>'+
+ '<a href="'+fit+'"><img src="'+fit+'" alt="Observed F2, Gaussian model and residual for group '+g+'"></a>'+
+ '<p>Group '+g+' · Both F2 views use the Figure 11 intensity scale. Values beyond the colour bars saturate.</p><hr>';
+}
+el('#search').oninput=el('#filter').onchange=render;window.onhashchange=render;render();
+</script></html>

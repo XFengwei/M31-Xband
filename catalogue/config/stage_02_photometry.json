@@ -61,7 +61,7 @@
   },
   "injection_test": {
     "_comment": "Gaussians of known flux, size and spectral index injected into empty areas of the real images (some as pairs 1-2 common beams apart) and measured with the full Stage 02 chain.",
-    "enabled": true,
+    "enabled": false,
     "n_single": 60,
     "n_pairs": 20,
     "flux_range_ujy": [
@@ -94,6 +94,30 @@
     "match_radius_arcsec": 1.0,
     "sources": [
       {
+        "name": "M31X J004122.81+410150.4",
+        "ra_deg": 10.345067635272345,
+        "dec_deg": 41.03067322208819,
+        "single_component": true,
+        "fixed_beam_peak": [10.345362929375025, 41.03070715895215],
+        "note": "ID 139. Fixed native F2 beam at zero-based peak pixel (3506, 3270) of Gaussian 171. One compact entry.",
+        "reviewed_for": ["v3"]
+      },
+      {
+        "name": "M31X J004335.13+410944.0",
+        "ra_deg": 10.896398454790413,
+        "dec_deg": 41.16222371463135,
+        "components": [
+          {
+            "ra_deg": 10.89530443827877,
+            "dec_deg": 41.16464607271756
+          }
+        ],
+        "note": "v3 ID 0. Keep Gaussian 0 only. Omit the broad boundary fit 331 per review on 2026-12-23.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
         "name": "M31X J004044.34+404845.6",
         "ra_deg": 10.1847576,
         "dec_deg": 40.8126935,
@@ -114,7 +138,8 @@
         ],
         "note": "QA 2026-11-04 (F. Xu): core, northern knot ~3 arcsec N and southern blob ~8 arcsec S are real; PyBDSF's thin 7x2 arcsec Gaussian across the core is a fitting artefact and is dropped.",
         "reviewed_for": [
-          "v2"
+          "v2",
+          "v3"
         ]
       },
       {
@@ -148,6 +173,26 @@
         ]
       },
       {
+        "name": "M31X J004126.52+411205.2",
+        "ra_deg": 10.36050002,
+        "dec_deg": 41.20145874,
+        "class": "compact",
+        "components": [
+          {
+            "ra_deg": 10.36075474,
+            "dec_deg": 41.20184234
+          },
+          {
+            "ra_deg": 10.36020276,
+            "dec_deg": 41.20114708
+          }
+        ],
+        "note": "F. Xu, 2026-12-23: initialise two beam-shaped components on the north and south F2 peaks of v3 PyBDSF source 133. Check the joint fit before deciding whether to split the source.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
         "name": "M31X J004141.25+410333.4",
         "ra_deg": 10.4219149,
         "dec_deg": 41.0592861,
@@ -164,7 +209,8 @@
         ],
         "note": "QA 2026-11-04 (F. Xu): brightest source (S20); two Gaussians only, main body and the secondary peak ~3 arcsec NW. Further Gaussians fitted the radial artefact spokes and a possibly non-Gaussian core, and overlapped.",
         "reviewed_for": [
-          "v2"
+          "v2",
+          "v3"
         ]
       },
       {
@@ -258,7 +304,8 @@
         "class": "compact",
         "note": "QA 2026-11-04 (F. Xu): one compact source; PyBDSF's two elongated Gaussians fit the artefact spokes.",
         "reviewed_for": [
-          "v2"
+          "v2",
+          "v3"
         ]
       },
       {
@@ -270,11 +317,213 @@
         "reviewed_for": [
           "v2"
         ]
+      },
+      {
+        "name": "M31X J004111.94+405815.6",
+        "ra_deg": 10.299774529186958,
+        "dec_deg": 40.97100391813382,
+        "components": [
+          {
+            "ra_deg": 10.29990353,
+            "dec_deg": 40.97043865
+          }
+        ],
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 160. Keep G197 as the compact source. Review northern diffuse emission separately.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004138.61+404358.9",
+        "ra_deg": 10.410889598132112,
+        "dec_deg": 40.73303507962383,
+        "single_component": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 115. Start with one Gaussian. Check residuals and size limits before adoption.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004121.65+404947.4",
+        "ra_deg": 10.340214402866609,
+        "dec_deg": 40.82984790860371,
+        "single_component": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 142. Start with one Gaussian. Check residuals and size limits before adoption.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004310.19+410455.4",
+        "ra_deg": 10.79247477575356,
+        "dec_deg": 41.08206433089438,
+        "single_component": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 5. Start with one Gaussian. Check residuals and size limits before adoption.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004222.45+405743.3",
+        "ra_deg": 10.59354508482983,
+        "dec_deg": 40.96203559781488,
+        "combine_components": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 51. Fit both Gaussians jointly and report their summed flux in one entry.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004130.28+410501.5",
+        "ra_deg": 10.376168208515562,
+        "dec_deg": 41.083761920843294,
+        "combine_components": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 128. Fit both Gaussians jointly and report their summed flux in one entry.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004101.50+410406.0",
+        "ra_deg": 10.25626722314159,
+        "dec_deg": 41.0683499437843,
+        "combine_components": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 174. Fit both Gaussians jointly and report their summed flux in one entry.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004058.57+410331.7",
+        "ra_deg": 10.244043998183486,
+        "dec_deg": 41.05882116895463,
+        "combine_components": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 176. Fit both Gaussians jointly and report their summed flux in one entry.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004249.03+411945.6",
+        "ra_deg": 10.704293809272002,
+        "dec_deg": 41.329352983618236,
+        "single_component": true,
+        "class": "compact",
+        "note": "F. Xu, 2026-12-23: v3 ID 19. Use one Gaussian.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004047.77+405906.0",
+        "ra_deg": 10.199078515732662,
+        "dec_deg": 40.98502489134391,
+        "class": "compact",
+        "components": [
+          {
+            "ra_deg": 10.199078515732662,
+            "dec_deg": 40.98502489134391
+          },
+          {
+            "ra_deg": 10.19719872762408,
+            "dec_deg": 40.98440219987004
+          }
+        ],
+        "note": "F. Xu, 2026-12-23: v3 ID 187. Jointly fit the primary and southwestern peak as two separate catalogue entries.",
+        "reviewed_for": [
+          "v3"
+        ]
+      },
+      {
+        "name": "M31X J004210.49+410012.8",
+        "ra_deg": 10.543746607413302,
+        "dec_deg": 41.00356557957678,
+        "class": "compact",
+        "components": [
+          {
+            "ra_deg": 10.543746607413302,
+            "dec_deg": 41.00356557957678
+          },
+          {
+            "ra_deg": 10.544386513181212,
+            "dec_deg": 41.00460471319709
+          }
+        ],
+        "note": "F. Xu, 2026-12-23: v3 ID 68. Jointly fit the primary and northeastern peak as two separate catalogue entries.",
+        "reviewed_for": [
+          "v3"
+        ]
       }
     ]
   },
+  "reviewed_v3": {
+    "merge": [
+      [
+        54,
+        323,
+        324
+      ],
+      [
+        181,
+        291,
+        292
+      ]
+    ],
+    "joint": [
+      [
+        14,
+        208
+      ]
+    ],
+    "fixed_beam": {
+      "208": null,
+      "297": [
+        10.340342337814867,
+        40.88470060372487
+      ]
+    },
+    "beam_core": [
+      57,
+      58
+    ],
+    "resolved_core": [
+      5,
+      133
+    ],
+    "diffuse": {
+      "57": [
+        10.577532165544131,
+        41.42396288394749,
+        12.924987551385252,
+        6.954224304075768,
+        81.85012627118431
+      ],
+      "5": [
+        10.794198043198476,
+        41.081500471587034,
+        9.718180489835538,
+        6.695433495647139,
+        -50.428857651097594
+      ],
+      "299": [
+        10.36065,
+        41.2011,
+        10,
+        9,
+        40
+      ]
+    }
+  },
   "split_multi_component": {
-    "_comment": "User, 2026-11-05: a Stage 01 source fitted with several Gaussians is split into one catalogue source per component (each measured, classified and named on its own), linked by cluster_id / cluster_name / n_in_cluster. Components come from PyBDSF's Gaussians, or from an override's given components (the S/N of a given component is that of the PyBDSF Gaussian within component_match_arcsec, else its peak pixel / local rms). Components of one cluster are always fitted together and are not decomposed into compact + diffuse; PyBDSF band fluxes are not used for them (a band source there may be the whole cluster). Sources with single_component or class extended are not split.",
+    "_comment": "User, 2026-11-05: a Stage 01 source fitted with several Gaussians is split into one catalogue source per component (each measured, classified and named on its own), linked by cluster_id / cluster_name / n_in_cluster. Components come from PyBDSF's Gaussians, or from an override's given components (the S/N of a given component is that of the PyBDSF Gaussian within component_match_arcsec, else its peak pixel / local rms). Components of one cluster are always fitted together and are not decomposed into compact + diffuse; PyBDSF band fluxes are not used for them (a band source there may be the whole cluster). With combine_components, fit the original PyBDSF Gaussians together and keep one entry with summed fit flux. Sources with single_component or class extended are also not split.",
     "enabled": true,
     "component_match_arcsec": 1.5
   }

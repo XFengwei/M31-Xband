@@ -1,6 +1,30 @@
 # M31 X-band catalogue: methods, decisions and products
 
-> Historical v2 record. For v3 paths and stage order, see the [catalogue README](../README.md).
+## Current v3 selection
+
+### Source detection on F2
+
+Use PyBDSF on uncorrected F2 with peak and island thresholds of 5σ and 3σ. Fit the PB-corrected image and group Gaussians by island. At the nearest pixel to each parent centroid, estimate the noise from finite uncorrected pixels in a centred 197 × 197 pixel square. Divide 1.4826 times their median absolute deviation by the local PB. Divide the fitted PB-corrected peak by this noise. Require S/N > 4.75 and PB ≥ 0.15, without another edge cut. Peak divided by fit error and peak divided by island rms are diagnostic only.
+
+The inverted-image comparison uses all passing parent detections before visual review. Assuming sign-symmetric contamination, estimate reliability as 1 − N₋/N₊. The pointwise 95% intervals transform the exact conditional binomial limits for the ratio of independent Poisson rates. At the adopted cut 184 positives and two negatives give 98.91% (96.02–99.87%). The extra 11 positives between 4.75 and 5 have zero negatives, with a lower limit of 60.16%. These counts do not measure completeness or purity after morphology review.
+
+[Gallery](../results/stage_01_detection/figures/cutouts/selection_review.html) · [Counts](../results/negative_pix5_isl3/reliability.csv) · [Pipeline status](../README.md)
+
+The same scaled_noise and passes_cuts functions serve detection and Stage 03. Only positive survey parents receive morphology review. Seven of 184 passing detections are extended only. The 177 retained parents define the sample. Splitting happens later. Child peak ratios use the parent scaled noise for a diagnostic flag and cannot add or remove parents. Combined entries occur in parents 51, 54, 128, 174, 176 and 181. Neither half-band consistency nor alternative fits affect admission.
+
+## Stage 02 · v3 measurements
+
+The reviewed v3 settings retain the original child numbering. Fit 14 and 208 jointly with 208 fixed at its detection and beam. Fit 133 as two compact components with a shared broad term recorded once under 299. Fit 5 with one compact and one broad Gaussian. The compact intrinsic axes for 5 and 133 are capped at 2.5″ before beam convolution. Fit 57 and 58 with beam shapes, floating centres and one broad term recorded under 57. These broad terms are excluded from compact flux.
+
+Combine entries 323+324 as 323 and 291+292 as 291, summing fitted fluxes within each Monte Carlo draw. Entry 290 remains separate. Fix entry 297 to the beam at its reviewed centroid. Keep the original models for 47, 66, 110, 124 and 134. The three round galleries document the earlier diagnostic trials. Production uses the pipeline fitting windows, masks and noise estimates.
+
+The native F2 Gaussian fit supplies integrated flux. For combined entries the peak diagnostic is the brightest fitted compact component. At 3.4″ common resolution, fit signed sub-band template amplitudes jointly at the F2 positions. A missing centre stays unavailable. Compare aperture and applicable PyBDSF measurements against the primary value. A difference exceeding three quadrature-combined statistical errors is a review flag only. Parent IDs prevent self-masking after repositioning.
+
+Use the FITS frequency axis. Fit S10 (nonnegative) and α to signed flux densities with statistical weights in at least three sub-bands. Exclude F2. Reject slopes at the numerical search limits (±50). Scale the local slope standard error by max(1, √reduced χ²). Add 0.03 in quadrature, plus 0.15 for S4. Flag absent slopes or total uncertainties ≥1. This local approximation is least reliable for faint sources.
+
+Apply the 5% common absolute scale term to fluxes only. Use the nearest pointing from meta/pointings.json to assign the 32 weak fields listed in the delivery README. For S/N below 30 there, add 10% for peaks and 5% for integrated flux in quadrature. Apply 3% additional flux uncertainty to the S4 parent and its components. Flag positions within 4.5′ of S20 or S17 for peeling review. No automatic flux correction. Injections are disabled. Science classification is deferred.
+
+## Historical v2 record
 
 <!-- meta
 eyebrow: JVLA 25A-196 · X-band · imaging v2 · source catalogue

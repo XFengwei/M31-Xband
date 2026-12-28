@@ -16,6 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 from pathlib import Path
+from io import BytesIO
 
 import matplotlib
 
@@ -54,8 +55,8 @@ class GalleryPaths:
     summary: Path
 
     @classmethod
-    def from_layout(cls, layout: StagePaths) -> "GalleryPaths":
-        root = layout.figures / "cutouts"
+    def from_layout(cls, layout: StagePaths, tag="") -> "GalleryPaths":
+        root = layout.figures / "cutouts" / tag
         return cls(
             root=root,
             accepted=root / "accepted",
@@ -105,7 +106,8 @@ def detection_table(config: PipelineConfig, srl: Table, gaul: Table, catalogue: 
     out["E_Peak_flux_ujy"] = as_float_array(srl["E_Peak_flux"]) * 1e6
     out["Total_flux_ujy"] = as_float_array(srl["Total_flux"]) * 1e6
     out["Isl_rms_ujy"] = as_float_array(srl["Isl_rms"]) * 1e6
-    out["snr_peak"] = snr
+    out["snr_scaled"] = snr
+    out["snr_peak"] = out["Peak_flux_ujy"] / out["E_Peak_flux_ujy"]
     out["peak_over_isl_rms"] = out["Peak_flux_ujy"] / out["Isl_rms_ujy"]
     out["total_over_peak"] = out["Total_flux_ujy"] / out["Peak_flux_ujy"]
     out["Maj_arcsec"] = as_float_array(srl["Maj"]) * 3600.0
@@ -162,7 +164,7 @@ def sky_ellipse(east: float, north: float, major: float, minor: float, pa: float
     return Ellipse((east, north), width=major, height=minor, angle=90.0 - pa, facecolor="none", **style)
 
 
-def plot_panel(field: Field, row, status_cut: float, destination: Path) -> None:
+def plot_panel(field: Field, row, status_cut: float, destination: Path | BytesIO, *, review_status: str | None = None) -> None:
     centre = SkyCoord(row["RA"], row["DEC"], unit="deg")
     size = float(row["panel_arcsec"])
     npix = int(math.ceil(size / field.pixel_arcsec))
@@ -222,31 +224,26 @@ def plot_panel(field: Field, row, status_cut: float, destination: Path) -> None:
     axis.tick_params(labelsize=7, color="white")
     axis.grid(False)
     colorbar = figure.colorbar(im, ax=axis, fraction=0.046, pad=0.02)
-    colorbar.set_label(f"S/N  (local rms {local_rms * 1e6:.1f} µJy/beam)", fontsize=7)
+    colorbar.set_label(f"Image / panel median rms ({local_rms * 1e6:.1f} µJy/beam)", fontsize=7)
     colorbar.ax.tick_params(labelsize=7)
 
-    if row["status"] != "accepted":
-        if row["reason"] == "edge-truncated":
-            status = f"not catalogued: {row['edge_fraction']:.0%} outside the mosaic edge"
-        elif row["snr_peak"] > status_cut:
-            status = "not catalogued"
-        else:
-            status = f"not catalogued (fitted S/N ≤ {status_cut:g})"
-    elif row["selection"] == "visual":
-        status = f"catalogued: below S/N {status_cut:g}, kept after visual inspection"
+    if review_status is not None:
+        status = review_status
     else:
-        status = "catalogued"
+        status = f"{row['reason']} · PB-scaled S/N {row['snr_scaled']:.3f}"
     ra_dec = centre.to_string("hmsdms", precision=2, sep=":")
     axis.set_title(
         f"{row['Name']}\n{status}\n"
-        f"S/N {row['snr_peak']:.1f}   peak {row['Peak_flux_ujy']:.0f} µJy/b   total {row['Total_flux_ujy']:.0f} µJy\n"
+        f"Peak / fit error {row['snr_peak']:.2f}   Peak / island rms {row['peak_over_isl_rms']:.2f}   PB {row['pb_response']:.3f}\n"
+        f"Peak {row['Peak_flux_ujy']:.0f} µJy/beam   Total {row['Total_flux_ujy']:.0f} µJy   "
         f"T/P {row['total_over_peak']:.2f}   {row['S_Code']}, {row['n_gaussians']} Gaussian{'s' if row['n_gaussians'] != 1 else ''}"
-        f"   PB {row['pb_response']:.2f}   PyBDSF src {row['Source_id']} / isl {row['Isl_id']}",
+        f"\nPyBDSF src {row['Source_id']} / isl {row['Isl_id']}",
         fontsize=7, loc="left",
     )
     figure.text(0.01, 0.005, f"{ra_dec}   panel {size / 60:g}'   contours ±3, 5, 10, 20, 40… × rms", fontsize=6, color="0.3")
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    figure.savefig(destination, dpi=PANEL_DPI, bbox_inches="tight")
+    if isinstance(destination, Path):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+    figure.savefig(destination, dpi=PANEL_DPI, bbox_inches="tight", format="png")
     plt.close(figure)
 
 
@@ -287,15 +284,17 @@ def run_gallery(config: PipelineConfig) -> int:
     # The overview map is drawn here too, so figure fixes do not need a PyBDSF rerun.
     stage01.plot_source_map(config, catalogue, layout, srl)
 
-    gallery = GalleryPaths.from_layout(layout)
+    gallery = GalleryPaths.from_layout(layout, config.selection_tag)
     for directory in (gallery.accepted, gallery.dropped):
         directory.mkdir(parents=True, exist_ok=True)
-        for old in directory.glob("*.png"):
-            old.unlink()
     field = Field(config, layout, srl, gaul, catalogue)
     pb_path = stage01.input_paths(config)["full_primary_beam"]
     pb = np.squeeze(fits.getdata(pb_path))
     index = detection_table(config, srl, gaul, catalogue, pb, field.wcs)
+    expected = {gallery.root / name for name in index["file"]}
+    for directory in (gallery.accepted, gallery.dropped):
+        if set(directory.glob("*.png")) - expected:
+            raise RuntimeError(f"Review obsolete panels in {directory} before regenerating the gallery")
     cut = config.catalog_selection.peak_snr_min
     print(f"Drawing {len(index)} panels ({np.sum(index['status'] == 'accepted')} accepted, "
           f"{np.sum(index['status'] == 'dropped')} dropped) into {config.portable_path(gallery.root)}")
@@ -310,7 +309,7 @@ def run_gallery(config: PipelineConfig) -> int:
         "panels": len(index),
         "accepted": int(np.sum(index["status"] == "accepted")),
         "dropped": int(np.sum(index["status"] == "dropped")),
-        "accepted_by_visual_inspection": int(np.sum(index["selection"] == "visual")),
+        "extended_only_passing": int(np.sum(index["reason"] == "extended only")),
         "default_panel_arcsec": PANEL_ARCSEC,
         "enlarged_panels": int(np.sum(np.asarray(index["panel_arcsec"]) > PANEL_ARCSEC)),
         "image": config.portable_path(stage01.input_paths(config)["full_measurement"]),

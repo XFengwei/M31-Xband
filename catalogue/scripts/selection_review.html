@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>M31 · F2 source selection</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f5;color:#153049;font:16px/1.5 system-ui}section,nav,main{padding:20px 4vw}
+section{background:#112b42;color:#f0f9ff}h1{margin:4px 0;font-size:clamp(25px,3vw,40px)}section b,section a{color:#88e4d4}
+aside,header,nav{display:flex;gap:12px;align-items:center;flex-wrap:wrap}aside{margin:18px 0}button,input,select{border:1px solid #b4c6d0;background:white;font:inherit;border-radius:7px;padding:7px 12px;color:#17324a}button{cursor:pointer}button.active{background:#9debdc}summary{cursor:pointer}nav{position:sticky;top:0;background:#fff;z-index:2;box-shadow:0 3px 9px #1232;padding-block:12px}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,405px),1fr));gap:18px}
+article{background:white;border:1px solid #dce6ea;border-radius:12px;padding:16px;max-width:820px;scroll-margin-top:130px}
+header{justify-content:space-between;font-size:19px}span{background:#fbede1;color:#904316;padding:3px 9px;border-radius:6px;font-size:14px}.compact{background:#dcf4ee;color:#006455}.extended{background:#e6e4ff;color:#504098}article div{font-size:14px;color:#526679;margin:6px 0}img{display:block;width:100%;cursor:zoom-in}dialog{max-width:96vw;border:0;border-radius:10px}dialog img{max-height:84vh;object-fit:contain;cursor:zoom-out}dialog::backdrop{background:#071929df}a{margin-right:12px}#total{margin-left:auto}input{width:180px}@media(max-width:650px){nav{position:static}}
+</style>
+<section><b>M31 &nbsp; / &nbsp; X-BAND &nbsp; / &nbsp; F2 v3</b><h1>Compact source selection</h1>
+285 detections → 184 pass both cuts → 177 compact parents after morphology review.
+<aside><button data-filter="compact">177 compact</button><button data-filter="extended">7 extended only</button><button data-filter="excluded">101 below cuts</button><button data-filter="all">All 285</button></aside>
+<details><summary>Selection, reliability and fit plans</summary>
+<p>PyBDSF detected peaks at 5σ and traced islands to 3σ on uncorrected F2. The corrected fitted parent peak must exceed 4.75 times the local noise and PB must be ≥ 0.15. Noise is 1.4826 × MAD in a 197 × 197 pixel uncorrected box divided by PB. No visual additions. Edge fraction and peak divided by fit error are diagnostics only.</p>
+<p>Two inverted detections passed. Estimated reliability before morphology review is 98.91% (95% interval 96.02–99.87%), assuming symmetric contamination. Completeness remains unmeasured.</p>
+<p>Cyan ellipses show original Gaussian fits. Dotted neighbours are green for retained parents and grey otherwise. Panel contours use the median PyBDSF rms in the panel. The headline ratio uses PB-scaled noise. Click an image to enlarge.</p>
+<p>PLANNED entries are projected under current split and grouping instructions. No photometry has run. ID 139 uses one fixed beam at the peak. ID 0 keeps Gaussian 0 alone. ID 94 has a v2 single-fit instruction. IDs 51, 128, 174 and 176 retain combined flux. IDs 68, 133 and 187 each have two planned entries.</p></details>
+<a href="../../catalogs/m31_xband_sources_snr4p75.csv" download>Parent table ↓</a><a href="../../catalogs/selection_review.csv" download>All decisions ↓</a><a href="interior_review.html">Interior diagnostics</a></section>
+<nav><select id="sample" aria-label="Sample"><option value="compact">Compact parents</option><option value="near">Compact · 4.75 &lt; S/N ≤ 5</option><option value="multi">Compact · multiple Gaussians</option><option value="split">Planned splits</option><option value="combined">Combined flux</option><option value="legacy">Prior v2 instruction</option><option value="extended">Extended only</option><option value="excluded">Below either cut</option><option value="sn">S/N only</option><option value="pb">PB only</option><option value="both">Both failed</option><option value="all">All detections</option></select>
+<input id="query" type="search" placeholder="Find ID or J2000" aria-label="Search all detections"><select id="sort" aria-label="Order"><option value="sn">Lowest S/N first</option><option value="id">Source ID</option><option value="pb">Lowest PB first</option></select><output id="total"></output></nav>
+<main><!--cards--></main><dialog><button>Close</button><img alt="Expanded F2 panel"></dialog>
+<script>
+const $=s=>document.querySelector(s),grid=$('main'),cards=[...grid.children],sample=$('#sample'),q=$('#query'),sort=$('#sort'),zoom=$('dialog');
+function show(){
+ const term=q.value.trim().toLowerCase(),key=sort.value;
+ let n=0;
+ for(const card of cards){
+ const d=card.dataset;
+ const match=term?d.id===term||d.name.toLowerCase().includes(term)&&!/^[0-9]+$/.test(term):sample.value==='all'||d.tags.split(' ').includes(sample.value);
+ card.hidden=!match;if(match)n++}
+ $('#total').textContent=n+' shown';
+ document.querySelectorAll('aside button').forEach(b=>b.classList.toggle('active',!term&&b.dataset.filter===sample.value));
+}
+function order(){cards.sort((a,b)=>a.dataset[sort.value]-b.dataset[sort.value]);grid.replaceChildren(...cards);show()}
+function choose(value){sample.value=value;q.value='';show();window.scrollTo(0,0)}
+document.querySelectorAll('aside button').forEach(b=>b.onclick=()=>choose(b.dataset.filter));
+sample.onchange=()=>choose(sample.value);q.oninput=()=>{sample.value='all';show();window.scrollTo(0,0)};sort.onchange=order;
+grid.onclick=e=>{if(e.target.tagName==='IMG'){$('dialog img').src=e.target.src;zoom.showModal()}};
+zoom.onclick=()=>zoom.close();order();
+if(location.hash&&cards.some(c=>'#'+c.id===location.hash)){q.value=location.hash.slice(4);sample.value='all';show()}
+</script></html>

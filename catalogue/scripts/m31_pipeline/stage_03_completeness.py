@@ -11,9 +11,8 @@ convolved with the restoring beam; their peak brightness is drawn
 log-uniformly, so all sizes sample the same peak S/N range.
 
 An injected source is *recovered* when a PyBDSF source lies within the match
-radius, and *catalogued* when that source also passes the automatic Stage 01
-selection: fitted peak S/N above the cut and at most the allowed fraction of
-its surroundings outside the mosaic.  Visual additions cannot be simulated,
+radius, and *catalogued* when that source also passes the Stage 03
+PB and scaled peak S/N cuts.  Morphology review follows these cuts,
 so the completeness describes the automatic selection.
 
 Reliability is estimated from a PyBDSF run on the sign-inverted images with
@@ -54,10 +53,10 @@ from .common import STAGE03_CODE, StagePaths, as_float_array, code_fingerprint
 from .config import PipelineConfig, load_pipeline_config
 from .pybdsf_tools import run_pybdsf
 from .stage_01_detection import (
+    scaled_noise, source_noise, passes_cuts,
     catalog_paths,
     edge_fractions,
     input_paths,
-    map_paths,
     stage_status as stage01_status,
 )
 
@@ -93,6 +92,7 @@ class CompletenessConfig:
     bright_peak_mjy: float
     near_bright_radius_arcmin: float
     flux_bin_edges_ujy: tuple[float, ...]
+    snr_thresholds: tuple[float, ...]
     snr_bin_edges: tuple[float, ...]
     area_flux_grid_ujy: tuple[float, ...]
     run_inverted_image: bool
@@ -126,7 +126,6 @@ class CompletenessConfig:
             "settings": settings,
             "selection": {
                 "peak_snr_min": selection.peak_snr_min,
-                "max_edge_fraction": selection.max_edge_fraction,
                 "edge_radius_beams": selection.edge_radius_beams,
             },
             "stage01_catalogue": _table_fingerprint(
@@ -153,17 +152,13 @@ def _table_fingerprint(path: Path, columns: tuple[str, ...]) -> str | None:
 
 
 def _stage01_fingerprint(config: "CompletenessConfig") -> dict[str, str | None]:
-    """The Stage 01 detections that injections avoid and the rms map that sets the injected S/N."""
+    """Track the original detections and all three mosaic files."""
     stage01 = _stage01_layout(config)
-    rms_path = map_paths(stage01)["rms"]
-    rms = (
-        hashlib.sha256(np.ascontiguousarray(fits.getdata(rms_path)).tobytes()).hexdigest()
-        if rms_path.is_file()
-        else None
-    )
+    paths = input_paths(config.base)
+    images = [paths["full_detection"], paths["full_measurement"], config.primary_beam_path]
     return {
         "srl": _table_fingerprint(catalog_paths(stage01, config.base)["srl_fits"], ("RA", "DEC", "Maj")),
-        "rms": rms,
+        **{path.name: str((path.stat().st_size, path.stat().st_mtime_ns)) if path.is_file() else None for path in images},
     }
 
 
@@ -171,7 +166,7 @@ def _injection_code_fingerprint() -> dict[str, Any]:
     """sha256 of the functions that make a realization, and of the modules they call."""
     functions = (
         read_image, convolved_shape, gaussian_stamp, draw_injection_positions,
-        _real_exclusion, run_realization, injection_mask, run_inverted,
+        _real_exclusion, run_realization, injection_mask, run_inverted, scaled_noise, source_noise,
     )
     source = "\n".join(inspect.getsource(function) for function in functions)
     return {
@@ -214,11 +209,14 @@ def load_completeness_config(
         raise ValueError("injection peak range must satisfy 0 < min < max")
     if not injection.intrinsic_fwhm_arcsec or min(injection.intrinsic_fwhm_arcsec) < 0:
         raise ValueError("injection.intrinsic_fwhm_arcsec must list sizes >= 0")
-    if not 0 < injection.min_primary_beam <= 1:
-        raise ValueError("injection.min_primary_beam must lie in (0, 1]")
+    if injection.min_primary_beam != base.catalog_selection.min_primary_beam:
+        raise ValueError("injection.min_primary_beam must match Stage 01")
     matching = values["matching"]
     bright_sources = values["bright_sources"]
     analysis = values["analysis"]
+    cuts = _increasing(analysis["snr_thresholds"], "analysis.snr_thresholds")
+    if not all(math.isfinite(c) and c > 0 for c in cuts) or base.catalog_selection.peak_snr_min not in cuts:
+        raise ValueError("S/N thresholds must be finite, positive and include the reference cut")
     resolved_results = results_dir or project_root / values["results_dir"]
     return CompletenessConfig(
         base=base,
@@ -230,6 +228,7 @@ def load_completeness_config(
         bright_peak_mjy=float(bright_sources["bright_peak_mjy"]),
         near_bright_radius_arcmin=float(bright_sources["near_bright_radius_arcmin"]),
         flux_bin_edges_ujy=_increasing(analysis["flux_bin_edges_ujy"], "analysis.flux_bin_edges_ujy"),
+        snr_thresholds=cuts,
         snr_bin_edges=_increasing(analysis["snr_bin_edges"], "analysis.snr_bin_edges"),
         area_flux_grid_ujy=_increasing(analysis["area_flux_grid_ujy"], "analysis.area_flux_grid_ujy"),
         run_inverted_image=bool(values.get("run_inverted_image", True)),
@@ -374,6 +373,7 @@ def run_realization(
     real_coords = SkyCoord(real["RA"], real["DEC"], unit="deg")
 
     valid_mask = injection_mask(config, np.squeeze(measurement), primary_beam, pixel_arcsec)
+    valid_mask &= np.isfinite(np.squeeze(detection))
     xs, ys, peaks, sizes = draw_injection_positions(
         config, realization, valid_mask, wcs, real_coords, _real_exclusion(config, real), pixel_arcsec
     )
@@ -381,7 +381,7 @@ def run_realization(
     measurement_2d = measurement.reshape(measurement.shape[-2:])
     detection_2d = detection.reshape(detection.shape[-2:])
     count = len(xs)
-    pb_values = np.empty(count)
+    pb_values, local_rms = scaled_noise(detection_2d, primary_beam, xs, ys)
     majors = np.empty(count)
     minors = np.empty(count)
     totals = np.empty(count)
@@ -392,17 +392,16 @@ def run_realization(
         half_size = int(math.ceil(4 * major / pixel_arcsec))
         xc, yc = int(round(x)), int(round(y))
         stamp = gaussian_stamp(measurement_header, x - xc, y - yc, half_size, major, minor).astype(np.float32)
-        window = (
-            slice(yc - half_size, yc + half_size + 1),
-            slice(xc - half_size, xc + half_size + 1),
-        )
-        pb_values[index] = primary_beam[yc, xc]
+        # Clip both slices when a valid PB pixel lies near the FITS boundary.
+        height, width = detection_2d.shape
+        y0, x0 = yc - half_size, xc - half_size
+        y1, x1 = min(height, yc + half_size + 1), min(width, xc + half_size + 1)
+        window = np.s_[max(0, y0):y1, max(0, x0):x1]
+        stamp = stamp[max(0, -y0):y1-y0, max(0, -x0):x1-x0]
         # NaN pixels (outside the mosaic) stay NaN because NaN + value = NaN.
         measurement_2d[window] += np.float32(peak) * stamp
         detection_2d[window] += np.float32(peak * pb_values[index]) * stamp
 
-    rms_map = np.squeeze(fits.getdata(map_paths(_stage01_layout(config))["rms"]))
-    local_rms = rms_map[np.round(ys).astype(int), np.round(xs).astype(int)]
     coords = wcs.pixel_to_world(xs, ys)
 
     injected = Table()
@@ -441,7 +440,9 @@ def run_realization(
         )
         paths["srl"].parent.mkdir(parents=True, exist_ok=True)
         # Write the injected table last so its presence marks completion.
-        shutil.copy(srl_tmp, paths["srl"])
+        rows = Table.read(srl_tmp)
+        rows["PB_rec"], rows["scaled_rms"] = source_noise(rows, detection_2d, primary_beam, wcs)
+        rows.write(paths["srl"], overwrite=True)
         injected.write(paths["injected"], overwrite=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -457,9 +458,11 @@ def injection_mask(
     """Pixels where a source can be injected without touching the mosaic edge."""
     from scipy.ndimage import distance_transform_edt
 
-    finite = np.isfinite(measurement) & (primary_beam >= config.injection.min_primary_beam)
+    finite = np.isfinite(measurement) & np.isfinite(primary_beam)
     margin = config.injection.edge_margin_arcsec / pixel_arcsec
-    return distance_transform_edt(finite) > margin
+    if margin:
+        finite = distance_transform_edt(finite) > margin
+    return finite & (primary_beam >= config.injection.min_primary_beam)
 
 
 def run_inverted(config: CompletenessConfig, layout: StagePaths) -> Path:
@@ -503,17 +506,24 @@ def _stage01_layout(config: CompletenessConfig) -> StagePaths:
 
 
 def automatic_selection(config: CompletenessConfig, srl: Table) -> dict[str, np.ndarray]:
-    """The automatic Stage 01 selection (S/N cut and edge cut) for PyBDSF rows."""
+    """Use the realization's F2 noise for recoveries. MAD is invariant under sign reversal."""
     selection = config.base.catalog_selection
-    if len(srl) == 0:
+    if not len(srl):
         empty = np.array([])
-        return {"snr": empty, "edge_fraction": empty, "selected": empty.astype(bool)}
-    snr = as_float_array(srl["Peak_flux"]) / as_float_array(srl["E_Peak_flux"])
+        return dict(snr=empty, pb=empty, edge_fraction=empty, selected=empty.astype(bool))
+    if "scaled_rms" in srl.colnames:
+        pb, rms = as_float_array(srl["PB_rec"]), as_float_array(srl["scaled_rms"])
+    else:
+        path = input_paths(config.base)["full_detection"]
+        pb, rms = source_noise(srl, fits.getdata(path).squeeze(),
+                               fits.getdata(config.primary_beam_path).squeeze(), WCS(fits.getheader(path)).celestial)
+    snr = as_float_array(srl["Peak_flux"]) / rms
     edge = edge_fractions(config.base, srl)
     return {
         "snr": snr,
+        "pb": pb,
         "edge_fraction": edge,
-        "selected": (snr > selection.peak_snr_min) & (edge <= selection.max_edge_fraction),
+        "selected": passes_cuts(selection, snr, pb),
     }
 
 
@@ -551,7 +561,7 @@ def match_realization(config: CompletenessConfig, injected: Table, srl: Table) -
     out["in_catalog"] = np.zeros(count, dtype=bool)
     for column in (
         "sep_arcsec", "dra_arcsec", "ddec_arcsec", "S_total_Jy", "S_peak_Jybeam",
-        "E_peak_Jybeam", "snr_rec", "maj_rec_arcsec", "edge_fraction",
+        "E_peak_Jybeam", "snr_rec", "pb_rec", "maj_rec_arcsec", "edge_fraction",
     ):
         out[column] = np.full(count, np.nan)
     out["S_Code"] = np.full(count, " ", dtype="U1")
@@ -578,6 +588,7 @@ def match_realization(config: CompletenessConfig, injected: Table, srl: Table) -
     out["E_peak_Jybeam"] = keep(as_float_array(rows["E_Peak_flux"]))
     out["snr_rec"] = keep(choice["snr"])
     out["maj_rec_arcsec"] = keep(as_float_array(rows["Maj"]) * 3600.0)
+    out["pb_rec"] = keep(choice["pb"])
     out["edge_fraction"] = keep(choice["edge_fraction"])
     out["S_Code"] = np.where(matched, np.char.strip(np.asarray(rows["S_Code"], dtype=str)), " ")
     return out
@@ -702,7 +713,26 @@ def recovery_table(config: CompletenessConfig, matched: Table) -> Table:
     return Table(rows=rows)
 
 
-def reliability_table(config: CompletenessConfig, real: Table, inverted: Table, bright: SkyCoord) -> Table:
+def threshold_completeness(config, matched):
+    """Reuse identical trials for every final cut, leaving reference flags intact."""
+    flux_parts, snr_parts, limits = [], [], []
+    trials = matched.copy()
+    eligible = trials["recovered"] & (trials["pb_rec"] >= config.injection.min_primary_beam)
+    for cut in config.snr_thresholds:
+        trials["in_catalog"] = eligible & np.isfinite(trials["snr_rec"]) & (trials["snr_rec"] > cut)
+        flux, snr = completeness_tables(config, trials)
+        flux["cut"] = snr["cut"] = cut
+        flux_parts.append(flux)
+        snr_parts.append(snr)
+        for group in flux.group_by(["size", "region"]).groups:
+            limits.append((cut, group["size"][0], group["region"][0],
+                           interpolate_threshold(group, "f_in_catalog", 0.5),
+                           interpolate_threshold(group, "f_in_catalog", 0.9)))
+    return vstack(flux_parts), vstack(snr_parts), Table(rows=limits, names=(
+        "cut", "size", "region", "C50_ujy", "C90_ujy"))
+
+
+def reliability_table(config: CompletenessConfig, real: Table, inverted: Table, bright: SkyCoord) -> tuple[Table, Table]:
     """Selected real and inverted-image detections per S/N bin, overall and per region.
 
     Both lists pass the automatic selection apart from the S/N cut, so the
@@ -710,17 +740,23 @@ def reliability_table(config: CompletenessConfig, real: Table, inverted: Table, 
     """
     edges = np.asarray(config.snr_bin_edges)
     parts = []
+    cumulative = []
     lists = {}
     for name, table in (("real", real), ("inverted", inverted)):
         choice = automatic_selection(config, table)
-        edge_ok = choice["edge_fraction"] <= config.base.catalog_selection.max_edge_fraction
+        valid = (choice["pb"] >= config.injection.min_primary_beam) & np.isfinite(choice["snr"])
         near = near_bright_source(config, table["RA"], table["DEC"], bright)
-        lists[name] = (choice["snr"][edge_ok], near[edge_ok])
+        lists[name] = (choice["snr"][valid], near[valid])
     for region in REGIONS:
         counts = {}
+        above = {}
         for name, (snr, near) in lists.items():
             sel = np.ones(snr.size, dtype=bool) if region == "all" else (near if region == "near_bright" else ~near)
             counts[name], _ = np.histogram(snr[sel], bins=edges)
+            above[name] = [np.count_nonzero(snr[sel] > c) for c in config.snr_thresholds]
+        for cut, pos, neg in zip(config.snr_thresholds, above["real"], above["inverted"]):
+            false = neg / pos if pos else np.nan
+            cumulative.append((region, cut, pos, neg, false, np.clip(1 - false, 0, 1)))
         part = Table()
         part["region"] = np.full(len(edges) - 1, region)
         part["snr_lo"] = edges[:-1]
@@ -731,39 +767,41 @@ def reliability_table(config: CompletenessConfig, real: Table, inverted: Table, 
             part["false_fraction"] = counts["inverted"] / counts["real"]
             part["reliability"] = np.clip(1 - counts["inverted"] / counts["real"], 0, 1)
         parts.append(part)
-    return vstack(parts)
+    return vstack(parts), Table(rows=cumulative, names=(
+        "region", "cut", "n_real", "n_inverted", "false_fraction", "reliability"))
 
 
 def effective_area(config: CompletenessConfig, bright: SkyCoord) -> tuple[Table, dict[str, float]]:
-    """Area where a point source of flux S passes the S/N cut (5 x local rms < S)."""
-    stage01 = _stage01_layout(config)
-    rms = np.squeeze(fits.getdata(map_paths(stage01)["rms"])).astype(float)
-    path = input_paths(config.base)["full_measurement"]
+    """Exact footprint area, with sensitivity and bright regions sampled on a grid."""
+    inputs = input_paths(config.base)
+    path = inputs["full_measurement"]
     header = fits.getheader(path)
-    footprint = np.isfinite(np.squeeze(fits.getdata(path))) & np.isfinite(rms)
-    pixel_deg2 = (abs(header["CDELT1"]) * abs(header["CDELT2"]))
+    flat = fits.getdata(inputs["full_detection"]).squeeze()
+    pb = fits.getdata(config.primary_beam_path).squeeze()
+    footprint = np.isfinite(flat) & np.isfinite(fits.getdata(path).squeeze())
+    footprint &= np.isfinite(pb) & (pb >= config.injection.min_primary_beam)
+    pixel_deg2 = abs(header["CDELT1"] * header["CDELT2"])
+    area_deg2 = np.count_nonzero(footprint) * pixel_deg2
     cut = config.base.catalog_selection.peak_snr_min
-    values = rms[footprint]
-
-    # Distance to the bright sources on a coarse pixel grid is enough for areas.
     wcs = WCS(header).celestial
-    step = 8
-    yy, xx = np.mgrid[0:rms.shape[0]:step, 0:rms.shape[1]:step]
+    step = 24
+    yy, xx = np.mgrid[0:flat.shape[0]:step, 0:flat.shape[1]:step]
     coarse_foot = footprint[yy, xx]
-    coarse_rms = rms[yy, xx][coarse_foot]
+    _, coarse_rms = scaled_noise(flat, pb, xx[coarse_foot], yy[coarse_foot])
+    values = coarse_rms[np.isfinite(coarse_rms)]
     world = wcs.pixel_to_world(xx[coarse_foot], yy[coarse_foot])
     near = near_bright_source(config, world.ra.deg, world.dec.deg, bright)
-    coarse_deg2 = pixel_deg2 * step * step
+    coarse_deg2 = area_deg2 / coarse_rms.size
 
     table = Table()
     grid = np.asarray(config.area_flux_grid_ujy)
     table["S_ujy"] = grid
-    table["area_deg2"] = [np.sum(values * cut < s * 1e-6) * pixel_deg2 for s in grid]
-    table["area_fraction"] = np.asarray(table["area_deg2"]) / (values.size * pixel_deg2)
+    table["area_deg2"] = [np.sum(values * cut < s * 1e-6) * coarse_deg2 for s in grid]
+    table["area_fraction"] = np.asarray(table["area_deg2"]) / area_deg2
     table["area_near_bright_deg2"] = [np.sum((coarse_rms * cut < s * 1e-6) & near) * coarse_deg2 for s in grid]
     table["area_elsewhere_deg2"] = [np.sum((coarse_rms * cut < s * 1e-6) & ~near) * coarse_deg2 for s in grid]
     info = {
-        "footprint_deg2": float(values.size * pixel_deg2),
+        "footprint_deg2": float(area_deg2),
         "near_bright_deg2": float(np.sum(near) * coarse_deg2),
         "median_rms_ujy": float(np.median(values) * 1e6),
         "rms_p10_ujy": float(np.percentile(values, 10) * 1e6),
@@ -953,6 +991,8 @@ def analyse(config: CompletenessConfig, layout: StagePaths) -> dict[str, Any]:
     flux_table, snr_table = completeness_tables(config, matched)
     flux_table.write(layout.catalogs / "completeness_vs_flux.csv", overwrite=True)
     snr_table.write(layout.catalogs / "completeness_vs_snr.csv", overwrite=True)
+    for suffix, table in zip(("flux", "snr", "limits"), threshold_completeness(config, matched)):
+        table.write(layout.catalogs / f"threshold_{suffix}.csv", overwrite=True)
     recovery = recovery_table(config, matched)
     recovery.write(layout.catalogs / "recovery_vs_snr.csv", overwrite=True)
     area, area_info = effective_area(config, bright)
@@ -961,9 +1001,10 @@ def analyse(config: CompletenessConfig, layout: StagePaths) -> dict[str, Any]:
     reliability = None
     inverted_path = layout.catalogs / "inverted_srl.fits"
     real = Table.read(catalog_paths(_stage01_layout(config), config.base)["srl_fits"])
-    if inverted_path.exists():
+    if config.run_inverted_image and inverted_path.exists():
         inverted = Table.read(inverted_path)
-        reliability = reliability_table(config, real, inverted, bright)
+        reliability, cumulative = reliability_table(config, real, inverted, bright)
+        cumulative.write(layout.catalogs / "threshold_reliability.csv", overwrite=True)
         reliability.write(layout.catalogs / "reliability_vs_snr.csv", overwrite=True)
 
     plot_completeness(config, flux_table, snr_table, reliability, layout.figures)
@@ -978,7 +1019,7 @@ def analyse(config: CompletenessConfig, layout: StagePaths) -> dict[str, Any]:
         "n_near_bright_source": int(np.sum(matched["near_bright_source"])),
         "n_bright_sources": len(bright),
         "catalog_snr_cut": snr_cut,
-        "max_edge_fraction": config.base.catalog_selection.max_edge_fraction,
+        "min_primary_beam": config.injection.min_primary_beam,
         "match_radius": {
             "arcsec": config.match_radius_arcsec,
             "fwhm_fraction": config.match_radius_fwhm_fraction,
@@ -1016,8 +1057,8 @@ def analyse(config: CompletenessConfig, layout: StagePaths) -> dict[str, Any]:
     if reliability is not None:
         inv = {}
         for region in REGIONS:
-            part = reliability[reliability["region"] == region]
-            above = np.asarray(part["snr_lo"]) >= snr_cut
+            part = cumulative[cumulative["region"] == region]
+            above = np.asarray(part["cut"]) == snr_cut
             inv[region] = {
                 "n_real_above_cut": int(np.sum(part["n_real"][above])),
                 "n_inverted_above_cut": int(np.sum(part["n_inverted"][above])),
@@ -1025,7 +1066,8 @@ def analyse(config: CompletenessConfig, layout: StagePaths) -> dict[str, Any]:
         inverted = Table.read(inverted_path)
         choice = automatic_selection(config, inverted)
         inv["n_inverted_detections"] = len(inverted)
-        inv["max_inverted_snr"] = float(np.max(choice["snr"])) if len(inverted) else None
+        valid = np.isfinite(choice["snr"]) & (choice["pb"] >= config.injection.min_primary_beam)
+        inv["max_inverted_snr"] = float(np.max(choice["snr"][valid])) if valid.any() else None
         inv["inverted_selected"] = [
             {
                 "ra": float(row["RA"]),
@@ -1061,8 +1103,8 @@ def write_summary(config: CompletenessConfig, summary: dict[str, Any], flux_tabl
         f"({config.injection.n_realizations} realizations × {config.injection.sources_per_realization}), "
         f"intrinsic FWHM {', '.join(f'{s:g}' for s in config.injection.intrinsic_fwhm_arcsec)}″ in equal numbers; "
         f"injected peak {config.injection.peak_min_ujy_beam:g}–{config.injection.peak_max_ujy_beam:g} µJy/beam, log-uniform.",
-        f"- Recovered by PyBDSF: {summary['n_recovered']}; catalogued (peak S/N > {cut:g} and edge fraction ≤ "
-        f"{summary['max_edge_fraction']:g}): {summary['n_in_catalog']}.",
+        f"- Recovered by PyBDSF: {summary['n_recovered']}; catalogued (peak S/N > {cut:g} and PB ≥ "
+        f"{summary['min_primary_beam']:g}): {summary['n_in_catalog']}.",
         f"- Within {config.near_bright_radius_arcmin:g}′ of the {summary['n_bright_sources']} bright sources "
         f"(peak > {config.bright_peak_mjy:g} mJy/beam; `near_bright_source`): {summary['n_near_bright_source']} injected sources.",
         f"- Footprint {area['footprint_deg2'] * 3600:.1f} arcmin², of which {area['near_bright_deg2'] * 3600:.1f} arcmin² near bright sources; "
@@ -1117,11 +1159,17 @@ def write_summary(config: CompletenessConfig, summary: dict[str, Any], flux_tabl
         lines.append("See `catalogs/reliability_vs_snr.csv` for counts per S/N bin and region.")
     lines += [
         "",
-        "Injected S/N = injected peak / Stage 01 PyBDSF rms of the PB-corrected image at the",
+        "Injected S/N uses the original F2 noise (1.4826 × MAD in a 197-pixel square) divided by PB at the",
         "position. Completeness versus flux is averaged over the injection area (PB ≥ "
         f"{config.injection.min_primary_beam:g}, ≥ {config.injection.edge_margin_arcsec:g}″ from the mosaic edge,",
         "away from real detections). Visual additions are not simulated: the numbers describe the",
         "automatic selection.",
+        "",
+        "The threshold scan keeps Stage 01 detection fixed. See threshold_flux.csv and",
+        "threshold_snr.csv for completeness, threshold_limits.csv for C50/C90 in total µJy,",
+        "and threshold_reliability.csv for cumulative positive and inverted counts when enabled.",
+        "Reliability assumes sign-symmetric artefacts. Sparse bins can give unstable limits.",
+        "Sensitivity areas use a 24-pixel sampling grid within the full-resolution footprint.",
         "",
         "## Point-source completeness versus flux density (whole footprint)",
         "",
@@ -1161,13 +1209,14 @@ def run_completeness(
     required = [
         catalog_paths(stage01, config.base)["srl_fits"],
         catalog_paths(stage01, config.base)["catalogue_fits"],
-        map_paths(stage01)["rms"],
+        input_paths(config.base)["full_detection"],
+        input_paths(config.base)["full_measurement"],
         config.primary_beam_path,
     ]
     missing = [str(path) for path in required if not path.is_file()]
     if missing:
         raise FileNotFoundError(
-            "Stage 03 needs the Stage 01 catalogue and rms map: " + ", ".join(missing)
+            "Stage 03 needs the Stage 01 catalogue and full-band images: " + ", ".join(missing)
         )
 
     signature_path = layout.metadata / "completeness_signature.json"

@@ -1,6 +1,22 @@
 # Catalogue log
 
-> Historical v2 record. For v3 paths and stage order, see the [catalogue README](../README.md).
+## Current v3 selection
+
+ID 171 is one extended region as of 26 December. Seven extended-only parents leave 177 compact parents and 201 projected entries. Keep nearby emission distinct when drawing the region.
+
+### 2026-12-26 · Parent review
+
+The author retained the quantitative cuts after the interior review. No visual rescues. Recomputed 285 positive and 76 negative ratios, preserving the raw run. The new parent table adds ten and omits eighteen relative to the 186-row historical table. The 178 parents include 19 projected splits and four combined-flux entries. ID 0 uses Gaussian 0 alone. ID 94 has the sole matching v2-only fit override.
+
+### 2026-12-25 · Detection thresholds adopted
+
+Keep the original F2 5σ/3σ detections. The author declined a lower PyBDSF threshold test. At PB ≥ 0.15, lowering the strict PB-scaled peak S/N cut from 5 to 4.75 adds 11 positive rows and no negatives (173/2 to 184/2). IDs 25 and 61 among the additions are extended only. Compact additions are 7, 23, 32, 45, 59, 158, 184, 189 and 208.
+
+The six extended-only IDs passing the numerical cuts are 21, 25, 34, 61, 91 and 167. This leaves 178 compact parent detections. The gallery and Sect. 5.1 use this selection. On 26 December the production selector and Stage 03 reference were aligned. No photometry or completeness run yet.
+
+[Gallery](../results/stage_01_detection/figures/cutouts/selection_review.html) · [Counts](../results/negative_pix5_isl3/reliability.csv) · [Pipeline status](../README.md)
+
+## Historical v2 record
 
 <!-- meta
 eyebrow: JVLA 25A-196 · X-band · imaging v2 · source catalogue
