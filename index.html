@@ -3,6 +3,7 @@
 <title>M31 · JVLA X-band compact sources</title>
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#eff4f8;color:#09264c;font:16px/1.5 system-ui}header{background:#08264d;color:white;padding:25px 4%}header a{color:#b4dcff}h1{margin:6px 0;font-size:clamp(24px,4vw,37px)}header span{color:#aad4ff;letter-spacing:.1em;font-size:13px}main{max-width:1350px;margin:auto;padding:20px 4%}section{background:white;padding:18px;border-radius:8px;min-width:0}input,select{padding:9px;font:inherit;width:100%;border:1px solid #92acc7;border-radius:4px;margin:5px 0}nav{overflow:auto;max-height:62vh}nav a{display:block;padding:8px;text-decoration:none;border-bottom:1px solid #dfe8ee}nav a.active{background:#164f91;color:white}a{color:#145a9d}h2,h3{margin:.2em 0}p{margin:.6em 0}img{width:100%;display:block}article{display:grid;grid-template-columns:300px 1fr;gap:16px;margin:15px 0}table{border-collapse:collapse;width:100%;font:14px/1.55 system-ui;font-variant-numeric:tabular-nums}td,th{padding:5px;text-align:right;border-bottom:1px solid #dee9f2}td:first-child,th:first-child{text-align:left}small{font-size:13px}div{overflow:auto}summary{cursor:pointer;font-weight:600}strong{color:#9c420f}@media(max-width:780px){article{display:block}nav{max-height:170px}section{margin-bottom:12px;padding:12px}h2{font-size:18px}}
+summary{cursor:pointer;color:#1c5cab;font-weight:600}details{margin:1em 0}
 </style>
 <header><span>JVLA &nbsp; / &nbsp; X-BAND &nbsp; / &nbsp; WORKING CATALOGUE</span>
 <h1>M31 · Southern disk</h1>285 detections &nbsp; / &nbsp; 177 compact detections &nbsp; / &nbsp; 199 entries &nbsp; · &nbsp; <a href="https://github.com/XFengwei/M31-Xband">Reduction repository</a></header>
@@ -30,8 +31,8 @@ function detail(p){
  const rows=['fullband','spw1','spw2','spw3','spw4'].map((b,i)=>[i?'SB'+i:'F2',...['flux','err_stat','err'].map(k=>micro(p[b+'_adopt_'+k]))]);
  const comps=C.filter(c=>c.Name===p.Name).map(c=>[c.role,num(c.RA,6),num(c.DEC,6),num(c.fwhm_major)+' × '+num(c.fwhm_minor),num(c.fwhm_pa,1),micro(c.flux)]);
  const plot='checks/'+p.Source_id+'.png';
- const chart='<h3>Aperture check and spectrum</h3><a href="'+plot+'"><img loading="lazy" src="'+plot+'" alt="F2 growth and sub-band flux densities for '+p.Name+'"></a><p>Orange marks half the background-subtracted flux within R. The dashed line marks R. The spectrum shows total uncertainties. Symbols are offset slightly in frequency for clarity.</p>';
- return '<h3>'+p.Name+'</h3>Entry '+p.Source_id+' · '+num(p.RA,6)+'°, '+num(p.DEC,6)+'° · '+p.fit_model+'<p>α = '+num(p.adopt_alpha_all_8p5_11p5)+' ± '+num(p.adopt_E_alpha_all_8p5_11p5)+'</p><strong>'+(p.flags||'')+'</strong>'+check+chart+table(['Band','Flux (µJy)','Stat. error','Total error'],rows)+'<p>Gaussian components</p>'+table(['Role','RA (°)','Dec (°)','FWHM (″)','PA (°)','Flux (µJy)'],comps)+'<hr>';
+ const chart='<h3>Aperture check and spectrum</h3><a href="'+plot+'"><img loading="lazy" src="'+plot+'" alt="F2 growth and sub-band flux densities for '+p.Name+'"></a><p>Orange marks half the background-subtracted flux within R. The dashed line marks R. The blue line fits the adopted fluxes in '+rows.slice(1).filter(r=>r[1]!=='—').length+' bands (S<sub>ν</sub> ∝ ν<sup>α</sup>). Errors include calibration. Comparison points are shifted slightly for clarity.</p>';
+ return '<h3>Entry '+p.Source_id+' · '+p.Name+'</h3>'+chart+'<strong>'+(p.flags||'')+'</strong><details><summary>Flux densities, position and Gaussian components</summary><p>'+num(p.RA,6)+'°, '+num(p.DEC,6)+'° · '+p.fit_model+'</p>'+check+table(['Band','Flux (µJy)','Stat. error','Total error'],rows)+'<p>Gaussian components</p>'+table(['Role','RA (°)','Dec (°)','FWHM (″)','PA (°)','Flux (µJy)'],comps)+'</details><hr>';
 }
 function growth(k){
  const m=G.find(v=>v.ID===k),url='growth/'+k+'.png';
@@ -62,7 +63,15 @@ function render(){
  el('nav').innerHTML=data.map(x=>'<a class="'+(x===d?'active':'')+'" href="#id-'+x.Source_id+'">ID '+x.Source_id+' · '+x.reason+'<br><small>'+x.Name+'</small></a>').join('');
  if(!d){el('#view').textContent='No match. Change the ID or selection.';return}
  const ps=entries(d),groups=[...new Set(ps.map(p=>p.group_id))];
- el('#view').innerHTML='<h2>Detection '+d.Source_id+' · '+d.reason+'</h2>'+d.Name+'<p>PB '+num(d.pb_response,3)+' · Peak S/N '+num(d.snr_scaled)+' · Initial Gaussians '+d.n_gaussians+' · Entries '+ps.length+'</p><a href="#id-'+d.Source_id+'">Permanent link to detection</a><hr>'+(ps.length?ps.map(detail).join(''):overview(d))+groups.map(g=>{const file='g-'+String(g+1).padStart(3,'0'),src='panels/'+file+'.png';return '<h3>Fit group '+g+'</h3><a href="'+src+'"><img alt="Observed image, model and residual for group '+g+'" src="'+src+'"></a><p>Fixed scales as in Fig. 11. Values beyond the colour bars saturate. <a href="groups/'+file+'.jpg">Full diagnostics with individual scales</a></p><details><summary>Original group diagnostics and aperture masks</summary><p>Bottom row: aperture (solid orange), background annulus (dotted), normalised growth curves and flux densities by frequency. These are checks on the adopted fit.</p><a href="groups/'+file+'.jpg"><img loading="lazy" src="groups/'+file+'.jpg" alt="Aperture checks, curves of growth and band measurements"></a></details>'}).join('');
+ el('#view').innerHTML='<h2>Detection '+d.Source_id+' · '+d.reason+'</h2>'+d.Name+'<p>PB '+num(d.pb_response,3)+' · Peak S/N '+num(d.snr_scaled)+' · Initial Gaussians '+d.n_gaussians+' · Entries '+ps.length+'</p><a href="#id-'+d.Source_id+'">Permanent link to detection</a><hr>'+(ps.length?groups.map(groupView).join('')+ps.map(detail).join(''):overview(d));
+}
+function groupView(g){
+ const file='g-'+String(g+1).padStart(3,'0');
+ const mask='groups/'+file+'.jpg',fit='panels/'+file+'.png';
+ return '<a href="'+mask+'"><img src="'+mask+'" alt="Fit mask, Gaussian widths and labelled apertures for group '+g+'"></a>'+
+ '<p>Grey shading marks pixels excluded from the fit. Orange ellipses show Gaussian FWHM (dashed for diffuse components). Orange circles mark apertures, dotted blue circles bound the background annuli. Numbers identify catalogue entries in the group.</p>'+
+ '<a href="'+fit+'"><img src="'+fit+'" alt="Observed F2, Gaussian model and residual for group '+g+'"></a>'+
+ '<p>Group '+g+' · Both F2 views use the Figure 11 intensity scale. Values beyond the colour bars saturate.</p><hr>';
 }
 el('#search').oninput=el('#filter').onchange=render;window.onhashchange=render;render();
 </script></html>
