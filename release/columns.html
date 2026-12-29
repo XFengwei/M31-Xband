@@ -11,8 +11,8 @@ summary{cursor:pointer;color:#1c5cab;font-weight:600}details{margin:1em 0}
 <p>Fluxes are in µJy, peaks in µJy/beam, coordinates and angles in degrees, sizes in arcsec.</p>
 <p>Blank values are unavailable. Flags use 1 for true and 0 for false. No flag rejects a source.</p>
 <p>The Gaussian fit gives observed FWHM. GM uses second moments. Deconvolved fit axes (dc) are omitted for unresolved entries and nonpositive minor axes are blank. PA is east of north.</p>
-<p>SPW1–4 follow increasing frequency. Signed template fluxes are retained. Errors include calibration unless labelled statistical. The disagree flags mark a difference exceeding three combined statistical errors between photometry methods.</p>
-<p>AP rows use the inner sky annulus (1.25–1.65 R). Outer (1.65–2.05 R) tests background sensitivity. D50 and D90 are observed diameters enclosing 50% and 90% of the aperture flux. p16 and p84 are percentile endpoints at fixed radius.</p>
+<p>SPW1–4 follow increasing frequency. Signed template or aperture fluxes are retained. Errors include calibration unless labelled statistical. The disagree flags mark a difference exceeding three combined statistical errors between photometry methods.</p>
+<p>AP spectra use signed sums at 3.4 arcsec and the covariance of paired blank apertures. Band errors include 5% calibration. Slope errors include 0.03 for relative calibration. Uncertain slope marks an error of at least one. Background and filtering effects are separate. AP rows use the inner sky annulus (1.25–1.65 R). Outer (1.65–2.05 R) tests background sensitivity. D50 and D90 are observed diameters enclosing 50% and 90% of the aperture flux. p16 and p84 are percentile endpoints at fixed radius.</p>
 <section><h2>Catalogue (206 rows)</h2><div><table>
 <tr><th style="text-align:left">Column</th><th style="text-align:left">Unit</th><th style="text-align:left">Meaning</th></tr>
 <tr><td style="text-align:left">entry</td><td style="text-align:left">—</td><td style="text-align:left">Unique source ID in the main table. Links the supplementary measurements.</td></tr>
@@ -80,22 +80,22 @@ summary{cursor:pointer;color:#1c5cab;font-weight:600}details{margin:1em 0}
 <tr><td style="text-align:left">fullband_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in fullband.</td></tr>
 <tr><td style="text-align:left">nu_spw1</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw1.</td></tr>
 <tr><td style="text-align:left">spw1_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw1.</td></tr>
-<tr><td style="text-align:left">spw1_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw1.</td></tr>
+<tr><td style="text-align:left">spw1_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template or aperture flux in spw1.</td></tr>
 <tr><td style="text-align:left">spw1_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw1.</td></tr>
 <tr><td style="text-align:left">spw1_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw1.</td></tr>
 <tr><td style="text-align:left">nu_spw2</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw2.</td></tr>
 <tr><td style="text-align:left">spw2_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw2.</td></tr>
-<tr><td style="text-align:left">spw2_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw2.</td></tr>
+<tr><td style="text-align:left">spw2_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template or aperture flux in spw2.</td></tr>
 <tr><td style="text-align:left">spw2_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw2.</td></tr>
 <tr><td style="text-align:left">spw2_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw2.</td></tr>
 <tr><td style="text-align:left">nu_spw3</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw3.</td></tr>
 <tr><td style="text-align:left">spw3_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw3.</td></tr>
-<tr><td style="text-align:left">spw3_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw3.</td></tr>
+<tr><td style="text-align:left">spw3_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template or aperture flux in spw3.</td></tr>
 <tr><td style="text-align:left">spw3_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw3.</td></tr>
 <tr><td style="text-align:left">spw3_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw3.</td></tr>
 <tr><td style="text-align:left">nu_spw4</td><td style="text-align:left">GHz</td><td style="text-align:left">Frequency of spw4.</td></tr>
 <tr><td style="text-align:left">spw4_disagree</td><td style="text-align:left">—</td><td style="text-align:left">Statistical method disagreement in spw4.</td></tr>
-<tr><td style="text-align:left">spw4_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template flux in spw4.</td></tr>
+<tr><td style="text-align:left">spw4_flux</td><td style="text-align:left">uJy</td><td style="text-align:left">Signed template or aperture flux in spw4.</td></tr>
 <tr><td style="text-align:left">spw4_err_stat</td><td style="text-align:left">uJy</td><td style="text-align:left">Statistical error in spw4.</td></tr>
 <tr><td style="text-align:left">spw4_err</td><td style="text-align:left">uJy</td><td style="text-align:left">Total error in spw4.</td></tr>
 </table></div></section><br>

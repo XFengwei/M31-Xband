@@ -3,8 +3,8 @@
 Fluxes are in µJy, peaks in µJy/beam, coordinates and angles in degrees, sizes in arcsec.
 Blank values are unavailable. Flags use 1 for true and 0 for false. No flag rejects a source.
 The Gaussian fit gives observed FWHM. GM uses second moments. Deconvolved fit axes (dc) are omitted for unresolved entries and nonpositive minor axes are blank. PA is east of north.
-SPW1–4 follow increasing frequency. Signed template fluxes are retained. Errors include calibration unless labelled statistical. The disagree flags mark a difference exceeding three combined statistical errors between photometry methods.
-AP rows use the inner sky annulus (1.25–1.65 R). Outer (1.65–2.05 R) tests background sensitivity. D50 and D90 are observed diameters enclosing 50% and 90% of the aperture flux. p16 and p84 are percentile endpoints at fixed radius.
+SPW1–4 follow increasing frequency. Signed template or aperture fluxes are retained. Errors include calibration unless labelled statistical. The disagree flags mark a difference exceeding three combined statistical errors between photometry methods.
+AP spectra use signed sums at 3.4 arcsec and the covariance of paired blank apertures. Band errors include 5% calibration. Slope errors include 0.03 for relative calibration. Uncertain slope marks an error of at least one. Background and filtering effects are separate. AP rows use the inner sky annulus (1.25–1.65 R). Outer (1.65–2.05 R) tests background sensitivity. D50 and D90 are observed diameters enclosing 50% and 90% of the aperture flux. p16 and p84 are percentile endpoints at fixed radius.
 
 ## catalogue (206 rows)
 
@@ -75,22 +75,22 @@ AP rows use the inner sky annulus (1.25–1.65 R). Outer (1.65–2.05 R) tests b
 | `fullband_disagree` | — | Statistical method disagreement in fullband. |
 | `nu_spw1` | GHz | Frequency of spw1. |
 | `spw1_disagree` | — | Statistical method disagreement in spw1. |
-| `spw1_flux` | uJy | Signed template flux in spw1. |
+| `spw1_flux` | uJy | Signed template or aperture flux in spw1. |
 | `spw1_err_stat` | uJy | Statistical error in spw1. |
 | `spw1_err` | uJy | Total error in spw1. |
 | `nu_spw2` | GHz | Frequency of spw2. |
 | `spw2_disagree` | — | Statistical method disagreement in spw2. |
-| `spw2_flux` | uJy | Signed template flux in spw2. |
+| `spw2_flux` | uJy | Signed template or aperture flux in spw2. |
 | `spw2_err_stat` | uJy | Statistical error in spw2. |
 | `spw2_err` | uJy | Total error in spw2. |
 | `nu_spw3` | GHz | Frequency of spw3. |
 | `spw3_disagree` | — | Statistical method disagreement in spw3. |
-| `spw3_flux` | uJy | Signed template flux in spw3. |
+| `spw3_flux` | uJy | Signed template or aperture flux in spw3. |
 | `spw3_err_stat` | uJy | Statistical error in spw3. |
 | `spw3_err` | uJy | Total error in spw3. |
 | `nu_spw4` | GHz | Frequency of spw4. |
 | `spw4_disagree` | — | Statistical method disagreement in spw4. |
-| `spw4_flux` | uJy | Signed template flux in spw4. |
+| `spw4_flux` | uJy | Signed template or aperture flux in spw4. |
 | `spw4_err_stat` | uJy | Statistical error in spw4. |
 | `spw4_err` | uJy | Total error in spw4. |
 
