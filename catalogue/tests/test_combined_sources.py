@@ -36,9 +36,9 @@ class CombinedTest(unittest.TestCase):
 
         # Two beam-sized components with anticorrelated flux errors.
         cut = cr.make_cutout(np.zeros((9, 9)), np.eye(2), beam, (4, 4), 2)
-        job = SimpleNamespace(group=0, components=[SimpleNamespace(source=0)]*2,
-                              cut=cut, given_sources=(), rms=1)
         params = np.array([2., 0, 0, 3, 2, 0, 3, 1, 0, 3, 2, 0, 0, 0, 0])
+        guesses = [cr.ComponentGuess(0, *row) for row in params[:12].reshape(2, 6)]
+        job = SimpleNamespace(group=0, components=guesses, cut=cut, given_sources=(), rms=1)
         samples = np.tile(params, (10, 1))
         samples[:, 0] += np.arange(10)*.1
         samples[:, 6] -= np.arange(10)*.1
