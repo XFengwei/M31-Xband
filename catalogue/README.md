@@ -44,6 +44,9 @@ review its output and obtain approval before continuing.
 
 ### Stage 04 release
 
+Before Stage 04, run `python scripts/extended_spectra.py` with the saved
+Stage 02 common-beam maps, growth measurements and paired blank apertures.
+This produces the seven AP spectra and review gallery in `results/extended_spectra/`.
 After approval, run `python scripts/run_m31_pipeline.py --stage catalogue`.
 The [published catalogue](https://xfengwei.github.io/M31-Xband/) contains the
 206 sources and the component, aperture and detection supplements. See
@@ -83,7 +86,7 @@ are included in Git. The public CSV downloads alone are insufficient.
 - The extended source inputs under `results/extended_uncertainty/` are
   `estimates.csv`, `profiles.csv` and `growth_1p5R.pdf`. The corresponding
   analysis scripts are `extended_growth_review.py` followed by
-  `extended_uncertainty.py`.
+  `extended_uncertainty.py`. Keep `blanks.csv` for the sub-band covariance.
 
 With those inputs available, choose a fresh output directory outside the
 repository. Keep Python assertions enabled for the snapshot checks.
@@ -91,6 +94,7 @@ repository. Keep Python assertions enabled for the snapshot checks.
 ```sh
 site=$(mktemp -d)
 python scripts/compare_photometry.py
+python scripts/extended_spectra.py
 python scripts/build_catalogue_site.py "$site"
 python -m http.server 8000 --bind 127.0.0.1 --directory "$site"
 ```

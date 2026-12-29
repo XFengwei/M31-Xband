@@ -71,6 +71,9 @@ def inputs(cfg):
                 flags=p.results_dir/'figures/photometry_review.csv',
                 methods=root/'methods/catalogue.csv',
                 apertures=root/'extended_uncertainty/estimates.csv',
+                ap_fit=root/'extended_spectra/summary.csv',
+                ap_flux=root/'extended_spectra/fluxes.csv',
+                ap_gallery=root/'extended_spectra/index.html',
                 survey=cfg.completeness.results_dir/'completeness_summary.json')
 
 
@@ -94,6 +97,35 @@ def validate_components(c, p):
     same(compact.size().reindex(p.index), p.n_components)
     same(compact.flux.sum().reindex(p.index), p.fullband_adopt_flux)
     check(set(c.loc[c.role == 'diffuse','entry']) == set(p.index[p.has_diffuse]), 'Diffuse mismatch')
+
+
+def add_ap_spectra(r, folder):
+    fit = pd.read_csv(folder/'summary.csv').set_index('ID',verify_integrity=True)
+    flux = pd.read_csv(folder/'fluxes.csv').set_index(['ID','GHz'],verify_integrity=True)
+    ids = r.index[r.method=='AP']
+    check(set(ids)==set(fit.index) and len(flux)==4*len(ids), 'AP spectra incomplete')
+    same(r.loc[ids,'flux'],fit.loc[ids,'native'])
+    same(r.loc[ids,'R'],fit.loc[ids,'R'])
+    for i in ids:
+        f = fit.loc[i]
+        bands = flux.loc[i].sort_index()
+        same(bands.index.to_numpy(),[8.487,9.511,10.487,11.511])
+        check(np.isfinite(bands.to_numpy()).all() and (bands.stat_uJy>0).all(), 'Invalid AP bands')
+        same(bands.total_uJy,np.hypot(bands.stat_uJy,.05*bands.flux_uJy))
+        check(np.isfinite(f.alpha) and np.isfinite(f.error) and f.error>.03, 'Invalid AP fit')
+        for k,v in dict(alpha=f.alpha,alpha_err=f.error,alpha_sys=.03,
+                        adopt_E_alpha_stat=np.sqrt(f.error**2-.03**2),
+                        adopt_n_valid_subbands=4,adopt_alpha_uncertain=bool(f.error>=1),
+                        adopt_chi2red_alpha_all_8p5_11p5=f.chi2red).items():
+            r.at[i,k]=v
+        if f.error>=1:
+            r.at[i,'flags']=' | '.join(filter(None,[r['flags'].fillna('').at[i],'Uncertain slope']))
+        for j,b in enumerate(bands.itertuples(),1):
+            band=f'spw{j}'
+            r.at[i,'nu_'+band]=b.Index
+            r.at[i,band+'_flux']=b.flux_uJy
+            r.at[i,band+'_err_stat']=b.stat_uJy
+            r.at[i,band+'_err']=b.total_uJy
 
 
 def assemble(cfg):
@@ -205,6 +237,7 @@ def assemble(cfg):
         if band!='fullband':
             for suffix in ('flux','err_stat','err'):
                 r[band+'_'+suffix] = p[band+'_adopt_'+suffix]*1e6
+    add_ap_spectra(r, files['ap_fit'].parent)
     return {'catalogue':r.reset_index(), 'components':c, 'apertures':a.rename_axis('entry').reset_index(),
             'detections':d.rename_axis('parent').reset_index()}
 
@@ -306,7 +339,7 @@ def describe(key):
         return 'Statistical method disagreement in ' + key.split('_')[0] + '.'
     if key.startswith('spw'):
         band, kind = key.split('_', 1)
-        what = {'flux':'Signed template flux', 'err_stat':'Statistical error', 'err':'Total error'}
+        what = {'flux':'Signed template or aperture flux', 'err_stat':'Statistical error', 'err':'Total error'}
         return what[kind] + ' in ' + band + '.'
     if key.startswith(('dc_', 'fwhm_')):
         prefix, axis = key.split('_', 1)
@@ -332,9 +365,12 @@ def export(tables, folder):
              'Blank values are unavailable. Flags use 1 for true and 0 for false. No flag rejects a source.',
              'The Gaussian fit gives observed FWHM. GM uses second moments. Deconvolved fit axes (dc) '
              'are omitted for unresolved entries and nonpositive minor axes are blank. PA is east of north.',
-             'SPW1–4 follow increasing frequency. Signed template fluxes are retained. Errors include '
+             'SPW1–4 follow increasing frequency. Signed template or aperture fluxes are retained. Errors include '
              'calibration unless labelled statistical. The disagree flags mark a difference exceeding '
              'three combined statistical errors between photometry methods.',
+             'AP spectra use signed sums at 3.4 arcsec and the covariance of paired blank apertures. '
+             'Band errors include 5% calibration. Slope errors include 0.03 for relative calibration. '
+             'Uncertain slope marks an error of at least one. Background and filtering effects are separate. '
              'AP rows use the inner sky annulus (1.25–1.65 R). Outer (1.65–2.05 R) tests background sensitivity. '
              'D50 and D90 are observed diameters enclosing 50% and 90% of the aperture flux. '
              'p16 and p84 are percentile endpoints at fixed radius.']

@@ -51,6 +51,15 @@ function detail(p){
  const chart='<h3>Aperture check and spectrum</h3><a href="'+plot+'"><img loading="lazy" src="'+plot+'" alt="F2 growth and sub-band flux densities for '+p.Name+'"></a><p>Orange marks half the background-subtracted flux within R. The dashed line marks R. Both spectrum axes are logarithmic. The blue line shows the original power law fitted to signed fluxes in '+rows.slice(1).filter(r=>r[1]!=='—').length+' bands (S<sub>ν</sub> ∝ ν<sup>α</sup>). Nonpositive values are printed below the plot. Triangles at the lower edge mark errors reaching zero. Errors include calibration. Comparison points are shifted slightly for clarity.</p>';
  return '<h3>Entry '+p.Source_id+' · '+p.Name+'</h3>'+comparison(M.find(m=>m.entry===p.Source_id))+resolutionNote(p)+chart+'<strong>'+(p.flags||'')+'</strong><details><summary>Flux densities, position and Gaussian components</summary><p>'+num(p.RA,6)+'°, '+num(p.DEC,6)+'° · '+p.fit_model+'</p>'+check+table(['Band','Flux (µJy)','Stat. error','Total error'],rows)+'<p>Gaussian components</p>'+table(['Role','RA (°)','Dec (°)','FWHM (″)','PA (°)','Flux (µJy)'],comps)+'</details><hr>';
 }
+function apSpectrum(v){
+ const src='spectra/'+v.entry+'.png';
+ const bands=[1,2,3,4].map(i=>{const b='spw'+i;return [num(v['nu_'+b],3),...['flux','err_stat','err'].map(k=>num(v[b+'_'+k],1))]});
+ return '<h3>Aperture spectrum · α = '+num(v.alpha,2)+' ± '+num(v.alpha_err,2)+'</h3><strong>'+(v.flags||'')+'</strong>'+
+ '<p>Four 3.4″ maps with the same aperture and mask. The fit uses correlated blank-aperture errors. A slope error ≥1 is flagged. Background choice and spatial filtering can introduce additional uncertainty.</p>'+
+ '<a href="'+src+'"><img loading="lazy" src="'+src+'" alt="AP '+v.entry+' maps, growth curves and spectral fit"></a>'+
+ '<p>Blue bars show statistical errors. Open circles use the outer sky annulus. The table includes 5% calibration in the total errors.</p>'+
+ table(['GHz','Flux (µJy)','Stat. error','Total error'],bands);
+}
 function growth(k){
  const v=M.find(t=>t.entry===k);
  const m=G.find(v=>v.ID===k),url='growth/'+k+'.png';
@@ -66,7 +75,7 @@ function overview(d){
  const k=d.Source_id,e=E.find(x=>x.Source_id===k),src='cutouts/'+k+'.png';
  const pos='Detection centre (J2000) '+num(d.RA,6)+'°, '+num(d.DEC,6)+'°';
  const title=e?'Aperture centre':'Outside cuts · '+({'PB':'PB below 0.15','S/N':'Peak S/N ≤ 4.75','PB and S/N':'PB below 0.15 and peak S/N ≤ 4.75'}[d.reason]);
- let html='<h3>'+title+'</h3><p>'+pos+'</p>'+(e?growth(k)+'<details><summary>Diagnostic · Peak and 3σ footprint</summary>':'')+'<a href="'+src+'"><img src="'+src+'" alt="F2 cutouts of detection '+k+'"></a><p>North up, east left. Orange ticks mark the PyBDSF peak. Pale blue-grey marks missing coverage.</p>';
+ let html='<h3>'+title+'</h3><p>'+pos+'</p>'+(e?growth(k)+apSpectrum(M.find(v=>v.entry===k))+'<details><summary>Diagnostic · Peak and 3σ footprint</summary>':'')+'<a href="'+src+'"><img src="'+src+'" alt="F2 cutouts of detection '+k+'"></a><p>North up, east left. Orange ticks mark the PyBDSF peak. Pale blue-grey marks missing coverage.</p>';
  if(!e)return html+'<p>This detection falls outside the catalogue cuts.</p>';
  if(k===25)html+='<strong>ID 25 is diffuse. The contour isolates only a small peak. Its centre, area and flux do not represent the full region.</strong>';
  return html+'<h3>Peak-connected emission only</h3>'+

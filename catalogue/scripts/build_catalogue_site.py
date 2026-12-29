@@ -39,6 +39,17 @@ group_views(stage,p,parts,out)
 p=p[cols].copy()
 p['flags']=q['flags'].fillna('').values
 methods=pd.read_csv(results/'methods/catalogue.csv')
+from m31_pipeline.stage_04_catalogue import add_ap_spectra
+import base64, re
+methods=methods.set_index('entry')
+apdir=results/'extended_spectra'
+add_ap_spectra(methods,apdir)
+methods=methods.reset_index()
+images=re.findall(r'<section id="id(\d+)">.*?base64,([^"]+)',(apdir/'index.html').read_text())
+assert sorted(int(k) for k,_ in images)==sorted(methods.loc[methods.method=='AP','entry'])
+(out/'spectra').mkdir(exist_ok=True)
+for k,image in images:
+    (out/'spectra'/f'{k}.png').write_bytes(base64.b64decode(image,validate=True))
 # A major-axis resolution does not imply a measured minor axis.
 methods.loc[methods.dc_minor==0,'dc_minor']=np.nan
 parts.loc[parts.dc_minor==0,'dc_minor']=np.nan
